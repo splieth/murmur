@@ -1,0 +1,96 @@
+import Foundation
+
+public struct Transcript: Identifiable, Sendable, Hashable {
+    public let url: URL
+    public var id: URL { url }
+    public var name: String { url.deletingPathExtension().lastPathComponent }
+}
+
+/// A folder with one Markdown file per transcript. The file name starts
+/// with the time of the recording, so sorting by name sorts by time.
+public struct TranscriptStore: Sendable {
+    public let directory: URL
+
+    public init(directory: URL) {
+        self.directory = directory
+    }
+
+    @discardableResult
+    public func save(
+        _ text: String,
+        date: Date,
+        title: String? = nil,
+        timeZone: TimeZone = .current
+    ) throws -> URL {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let base = Self.fileName(date: date, title: title, timeZone: timeZone)
+        var url = directory.appending(path: "\(base).md")
+        var counter = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = directory.appending(path: "\(base) (\(counter)).md")
+            counter += 1
+        }
+        try coordinate(writingTo: url) { target in
+            try Data((text + "\n").utf8).write(to: target, options: .atomic)
+        }
+        return url
+    }
+
+    /// Newest first.
+    public func list() -> [Transcript] {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+        )) ?? []
+        return files
+            .filter { $0.pathExtension == "md" }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+            .map(Transcript.init)
+    }
+
+    /// Blocks while iCloud downloads a file that is not on the device.
+    public func text(of transcript: Transcript) throws -> String {
+        var result = Result<String, any Error>.success("")
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: transcript.url, error: &coordinationError) { source in
+            result = Result { try String(contentsOf: source, encoding: .utf8) }
+        }
+        if let coordinationError { throw coordinationError }
+        return try result.get().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public func delete(_ transcript: Transcript) throws {
+        try coordinate(writingTo: transcript.url, options: .forDeleting) { target in
+            try FileManager.default.removeItem(at: target)
+        }
+    }
+
+    static func fileName(date: Date, title: String?, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let stamp = formatter.string(from: date)
+        guard let title = title.map(clean), !title.isEmpty else { return stamp }
+        return "\(stamp) \(title)"
+    }
+
+    private static func clean(_ title: String) -> String {
+        let forbidden = CharacterSet(charactersIn: "/\\:").union(.controlCharacters).union(.newlines)
+        let cleaned = title.components(separatedBy: forbidden).joined(separator: " ")
+            .split(separator: " ").joined(separator: " ")
+        return String(cleaned.prefix(60)).trimmingCharacters(in: .whitespaces)
+    }
+
+    private func coordinate(
+        writingTo url: URL,
+        options: NSFileCoordinator.WritingOptions = [],
+        _ body: (URL) throws -> Void
+    ) throws {
+        var bodyError: (any Error)?
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &coordinationError) { target in
+            do { try body(target) } catch { bodyError = error }
+        }
+        if let error = coordinationError ?? bodyError { throw error }
+    }
+}
