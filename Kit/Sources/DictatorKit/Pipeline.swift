@@ -20,6 +20,7 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
 
     private let server: @Sendable () -> Server?
     private let store: @Sendable () -> TranscriptStore?
+    private let lostUploadGrace: Duration
     private let lock = NSLock()
     private var buffers: [Int: Data] = [:]
     private var listener: (@Sendable (Event) -> Void)?
@@ -35,9 +36,11 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
         configuration: URLSessionConfiguration,
         queue: JobQueue,
         server: @escaping @Sendable () -> Server?,
-        store: @escaping @Sendable () -> TranscriptStore?
+        store: @escaping @Sendable () -> TranscriptStore?,
+        lostUploadGrace: Duration = .seconds(3)
     ) {
         self.name = name
+        self.lostUploadGrace = lostUploadGrace
         self.queue = queue
         self.server = server
         self.store = store
@@ -99,18 +102,29 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
     /// texts that could not be saved earlier.
     public func resume() async {
         let inFlight = await jobsInFlight()
+        var maybeLost: [Job] = []
         for job in queue.jobs() where !inFlight.contains(job.id) {
             switch job.state {
             case .waiting:
                 submit(job)
             case .uploading where job.owner == name:
-                submit(job)
+                maybeLost.append(job)
             case .failed(let failure) where failure.retryable && job.attempts < Self.maxAttempts:
                 submit(job)
             case .transcribed:
                 deliver(job)
             default:
                 break
+            }
+        }
+        guard !maybeLost.isEmpty else { return }
+        // An upload that finished while the app was not running is no longer
+        // a task, and its result may still be on the way to the delegate.
+        try? await Task.sleep(for: lostUploadGrace)
+        let stillInFlight = await jobsInFlight()
+        for job in maybeLost where !stillInFlight.contains(job.id) {
+            if let current = queue.job(job.id), current.state == .uploading {
+                submit(current)
             }
         }
     }

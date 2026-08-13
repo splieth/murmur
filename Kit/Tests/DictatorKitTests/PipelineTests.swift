@@ -25,7 +25,8 @@ struct Harness {
             configuration: StubSidecar.configuration,
             queue: queue,
             server: { hasServer ? server : nil },
-            store: { storeAvailable() ? store : nil }
+            store: { storeAvailable() ? store : nil },
+            lostUploadGrace: .zero
         )
         let (events, continuation) = AsyncStream.makeStream(of: Pipeline.Event.self)
         pipeline.onEvent { continuation.yield($0) }
@@ -158,6 +159,21 @@ final class Flag: @unchecked Sendable {
         await harness.pipeline.resume()
 
         #expect(StubSidecar.requests(to: harness.server).isEmpty)
+    }
+
+    @Test func resumeRestartsAnUploadItLost() async throws {
+        let harness = Harness(answers: [hello])
+        var job = try harness.record()
+        job.state = .uploading
+        job.owner = "test"
+        try harness.queue.update(job)
+
+        await harness.pipeline.resume()
+
+        guard case .saved = await harness.result() else {
+            Issue.record("expected a saved transcript")
+            return
+        }
     }
 
     @Test func keepsTheTextUntilThereIsSomewhereToSaveIt() async throws {

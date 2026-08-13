@@ -5,16 +5,32 @@ public enum AppGroup {
     public static let identifier = "group.com.splieth.dictator"
     public static let cloudContainer = "iCloud.com.splieth.dictator"
 
-    public static var container: URL? {
+    /// Falls back to the app's own folder when the group is missing, which
+    /// only happens in a build without the entitlement.
+    public static var container: URL {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
+            ?? .applicationSupportDirectory
     }
 
     public static var defaults: UserDefaults {
         UserDefaults(suiteName: identifier) ?? .standard
     }
 
-    public static var queue: JobQueue? {
-        container.map { JobQueue(root: $0.appending(path: "Queue", directoryHint: .isDirectory)) }
+    public static var queue: JobQueue {
+        JobQueue(root: container.appending(path: "Queue", directoryHint: .isDirectory))
+    }
+
+    /// The Dictator folder in iCloud Drive, or nil when iCloud is off. The
+    /// first call can take a moment, so keep it off the main thread.
+    public static func transcriptStore() -> TranscriptStore? {
+        if let cloud = FileManager.default.url(forUbiquityContainerIdentifier: cloudContainer) {
+            return TranscriptStore(directory: cloud.appending(path: "Documents", directoryHint: .isDirectory))
+        }
+        #if targetEnvironment(simulator)
+        return TranscriptStore(directory: container.appending(path: "Transcripts", directoryHint: .isDirectory))
+        #else
+        return nil
+        #endif
     }
 }
 
