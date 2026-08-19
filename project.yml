@@ -1,0 +1,63 @@
+name: Dictator
+options:
+  bundleIdPrefix: com.splieth
+  deploymentTarget:
+    iOS: "18.0"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    TARGETED_DEVICE_FAMILY: "1"
+packages:
+  DictatorKit:
+    path: Kit
+targets:
+  Dictator:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - package: DictatorKit
+      - target: DictatorShare
+      - target: DictatorWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.splieth.dictator
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Dictator.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  DictatorShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share]
+    dependencies:
+      - package: DictatorKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.splieth.dictator.share
+        INFOPLIST_FILE: Share/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Share/DictatorShare.entitlements
+  DictatorWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    dependencies:
+      - package: DictatorKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.splieth.dictator.widgets
+        INFOPLIST_FILE: Widgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widgets/DictatorWidgets.entitlements
+schemes:
+  Dictator:
+    build:
+      targets:
+        Dictator: all
+    run:
+      config: Debug
