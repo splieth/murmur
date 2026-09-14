@@ -22,11 +22,9 @@ final class AppModel {
             try await self?.setRecording(recording)
         }
         recorder.onInterruption = { [weak self] in
-            self?.finishRecording()
+            Task { await self?.finishRecording() }
         }
-        for orphan in recorder.recoverAfterLaunch() {
-            enqueue(orphan, startedAt: creationDate(of: orphan))
-        }
+        recorder.cleanUpAfterLaunch()
         refresh()
     }
 
@@ -57,7 +55,7 @@ final class AppModel {
         if recording {
             try await recorder.start()
         } else {
-            finishRecording()
+            await finishRecording()
         }
     }
 
@@ -109,8 +107,8 @@ final class AppModel {
         }
     }
 
-    private func finishRecording() {
-        guard let recording = recorder.stop() else { return }
+    private func finishRecording() async {
+        guard let recording = await recorder.stop() else { return }
         enqueue(recording.url, startedAt: recording.startedAt)
         refresh()
     }
@@ -129,9 +127,5 @@ final class AppModel {
             notice = "There was no speech in that recording."
         }
         refresh()
-    }
-
-    private func creationDate(of url: URL) -> Date {
-        (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
     }
 }

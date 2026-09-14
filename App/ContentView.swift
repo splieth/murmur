@@ -100,7 +100,7 @@ private struct JobRow: View {
             case .transcribed:
                 Text("Waiting for iCloud Drive").foregroundStyle(.secondary)
             case .failed(let failure):
-                Text(failure.message).foregroundStyle(.red)
+                Text(failure.message).foregroundStyle(.red).lineLimit(4)
             }
         }
         .font(.subheadline)

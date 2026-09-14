@@ -35,8 +35,9 @@ final class Recorder {
     /// Called when iOS ends the recording, for example for a phone call.
     var onInterruption: (() -> Void)?
 
-    private var recorder: AVAudioRecorder?
-    private var activity: Activity<RecordingActivity>?
+    private let capture = AudioCapture()
+    private var file: URL?
+    private var isBusy = false
     private var interruptions: Task<Void, Never>?
 
     static var folder: URL {
@@ -44,33 +45,26 @@ final class Recorder {
     }
 
     func start() async throws {
-        guard !isRecording else { return }
+        guard !isRecording, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         try await requestPermission()
-
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .default)
-        try session.setActive(true)
 
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let url = Self.folder.appending(path: "\(UUID().uuidString).m4a")
-        // Whisper works at 16 kHz mono, so anything more only makes the upload bigger.
-        let recorder = try AVAudioRecorder(url: url, settings: [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: 16_000,
-            AVNumberOfChannelsKey: 1,
-            AVEncoderBitRateKey: 32_000,
-        ])
-        guard recorder.record() else {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
-            throw RecorderError.couldNotStart
+        do {
+            try await capture.start(writingTo: url)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
         }
 
         let now = Date()
-        self.recorder = recorder
+        file = url
         startedAt = now
         // iOS stops a recording that was started from the background unless
         // a Live Activity shows it.
-        activity = try? Activity.request(
+        _ = try? Activity.request(
             attributes: RecordingActivity(),
             content: ActivityContent(state: .init(startedAt: now), staleDate: nil)
         )
@@ -78,33 +72,34 @@ final class Recorder {
         publishState(true)
     }
 
-    func stop() -> Recording? {
-        guard let recorder, let startedAt else { return nil }
-        recorder.stop()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        interruptions?.cancel()
-        self.recorder = nil
+    func stop() async -> Recording? {
+        guard let startedAt, let file, !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
         self.startedAt = nil
-        if let activity {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
-        }
-        activity = nil
+        self.file = nil
+        interruptions?.cancel()
+        await capture.stop()
+        endActivities()
         publishState(false)
-        return Recording(url: recorder.url, startedAt: startedAt)
+        return Recording(url: file, startedAt: startedAt)
     }
 
-    /// Clears what a killed app left behind and returns its recordings.
-    func recoverAfterLaunch() -> [URL] {
-        guard !isRecording else { return [] }
+    /// Clears what a killed app left behind. Its recordings are deleted,
+    /// because an m4a file that was never closed cannot be read.
+    func cleanUpAfterLaunch() {
+        guard !isRecording, !isBusy else { return }
         publishState(false)
+        endActivities()
+        try? FileManager.default.removeItem(at: Self.folder)
+    }
+
+    private func endActivities() {
         Task {
             for activity in Activity<RecordingActivity>.activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
-        return (try? FileManager.default.contentsOfDirectory(
-            at: Self.folder, includingPropertiesForKeys: nil
-        )) ?? []
     }
 
     private func requestPermission() async throws {
@@ -141,5 +136,49 @@ final class Recorder {
     private func publishState(_ recording: Bool) {
         RecordingState.isRecording = recording
         ControlCenter.shared.reloadControls(ofKind: RecordingState.controlKind)
+    }
+}
+
+/// The audio session and the recorder can block for seconds, for example
+/// while a Bluetooth route comes up, so they get their own queue.
+private final class AudioCapture: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.splieth.dictator.audio")
+    private var recorder: AVAudioRecorder?
+
+    func start(writingTo url: URL) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            queue.async {
+                continuation.resume(with: Result { try self.startOnQueue(writingTo: url) })
+            }
+        }
+    }
+
+    func stop() async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                self.recorder?.stop()
+                self.recorder = nil
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                continuation.resume()
+            }
+        }
+    }
+
+    private func startOnQueue(writingTo url: URL) throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.record, mode: .default)
+        try session.setActive(true)
+        // Whisper works at 16 kHz mono, so anything more only makes the upload bigger.
+        let recorder = try AVAudioRecorder(url: url, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 16_000,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 32_000,
+        ])
+        guard recorder.record() else {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            throw RecorderError.couldNotStart
+        }
+        self.recorder = recorder
     }
 }
