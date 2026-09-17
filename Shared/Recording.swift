@@ -20,10 +20,11 @@ enum RecordingState {
     }
 }
 
-/// Starts or stops a recording. As an `AudioRecordingIntent` it runs in the
-/// app, which iOS launches in the background if it has to. The widget
-/// extension compiles this file too but never sets the handler.
-struct ToggleRecordingIntent: SetValueIntent, AudioRecordingIntent {
+/// Starts or stops a recording. iOS performs a `LiveActivityIntent` in
+/// the app, which it launches in the background if it has to. Without that
+/// conformance the intent runs in the widget extension, which compiles this
+/// file too but never sets the handler.
+struct ToggleRecordingIntent: SetValueIntent, AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Record a dictation"
 
     @Parameter(title: "Recording")
