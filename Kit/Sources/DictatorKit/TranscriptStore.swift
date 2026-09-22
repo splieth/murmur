@@ -2,8 +2,27 @@ import Foundation
 
 public struct Transcript: Identifiable, Sendable, Hashable {
     public let url: URL
+    /// When the recording was made, read from the file name.
+    public let date: Date?
+    /// What follows the time in the file name: the name of a shared file.
+    public let title: String?
+
     public var id: URL { url }
     public var name: String { url.deletingPathExtension().lastPathComponent }
+
+    public init(url: URL, timeZone: TimeZone = .current) {
+        self.url = url
+        let name = url.deletingPathExtension().lastPathComponent
+        let stamp = String(name.prefix(TranscriptStore.stampFormat.count))
+        date = TranscriptStore.stampFormatter(timeZone).date(from: stamp)
+        guard date != nil else {
+            title = nil
+            return
+        }
+        let rest = name.dropFirst(stamp.count).trimmingCharacters(in: .whitespaces)
+        // save() appends "(2)" when two transcripts share a name.
+        title = rest.isEmpty || rest.wholeMatch(of: /\(\d+\)/) != nil ? nil : rest
+    }
 }
 
 /// A folder with one Markdown file per transcript. The file name starts
@@ -44,7 +63,7 @@ public struct TranscriptStore: Sendable {
         return files
             .filter { $0.pathExtension == "md" }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
-            .map(Transcript.init)
+            .map { Transcript(url: $0) }
     }
 
     /// Blocks while iCloud downloads a file that is not on the device.
@@ -64,12 +83,18 @@ public struct TranscriptStore: Sendable {
         }
     }
 
-    static func fileName(date: Date, title: String?, timeZone: TimeZone) -> String {
+    static let stampFormat = "yyyy-MM-dd HH.mm.ss"
+
+    static func stampFormatter(_ timeZone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let stamp = formatter.string(from: date)
+        formatter.dateFormat = stampFormat
+        return formatter
+    }
+
+    static func fileName(date: Date, title: String?, timeZone: TimeZone) -> String {
+        let stamp = stampFormatter(timeZone).string(from: date)
         guard let title = title.map(clean), !title.isEmpty else { return stamp }
         return "\(stamp) \(title)"
     }

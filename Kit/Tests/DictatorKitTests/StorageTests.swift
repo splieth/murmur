@@ -93,4 +93,26 @@ import Testing
         try store.delete(list[0])
         #expect(store.list().map(\.name) == ["2026-12-06 22.51.07"])
     }
+
+    @Test func readsDateAndTitleBackFromTheFileName() throws {
+        let store = TranscriptStore(directory: temporaryDirectory())
+        let plain = Transcript(url: try store.save("x", date: date, timeZone: berlin), timeZone: berlin)
+        let shared = Transcript(url: try store.save("x", date: date, title: "Voice (1)", timeZone: berlin), timeZone: berlin)
+        let twin = Transcript(url: try store.save("x", date: date, timeZone: berlin), timeZone: berlin)
+
+        #expect(plain.date == date)
+        #expect(plain.title == nil)
+        #expect(shared.date == date)
+        #expect(shared.title == "Voice (1)")
+        #expect(twin.name.hasSuffix("(2)"))
+        #expect(twin.date == date)
+        #expect(twin.title == nil)
+    }
+
+    @Test func renamedFilesHaveNoDate() {
+        let renamed = Transcript(url: URL(fileURLWithPath: "/tmp/Shopping list.md"), timeZone: berlin)
+        #expect(renamed.date == nil)
+        #expect(renamed.title == nil)
+        #expect(renamed.name == "Shopping list")
+    }
 }
