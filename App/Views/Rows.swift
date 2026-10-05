@@ -1,0 +1,119 @@
+import DictatorKit
+import SwiftUI
+
+struct TranscriptRow: View {
+    let transcript: Transcript
+    @State private var preview: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                if let date = transcript.date {
+                    Text(date, format: .dateTime.hour().minute())
+                    if let title = transcript.title {
+                        Image(systemName: "square.and.arrow.down")
+                            .imageScale(.small)
+                        Text(title)
+                            .lineLimit(1)
+                    }
+                } else {
+                    Text(transcript.name)
+                        .lineLimit(1)
+                }
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.secondary)
+
+            Text(preview ?? "Loading the first lines of this transcript, which takes a moment.")
+                .lineLimit(3)
+                .redacted(reason: preview == nil ? .placeholder : [])
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: transcript) {
+            preview = await transcript.loadText() ?? ""
+        }
+    }
+}
+
+struct JobRow: View {
+    let job: Job
+    let retry: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            icon
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(status)
+                    .font(.subheadline.weight(.semibold))
+                Text(job.title ?? job.createdAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if case .failed(let failure) = job.state {
+                    Text(failure.message)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(4)
+                    HStack(spacing: 10) {
+                        Button("Try again", action: retry)
+                        Button("Delete", role: .destructive, action: delete)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .padding(.top, 6)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var status: LocalizedStringKey {
+        switch job.state {
+        case .waiting: "Waiting to send"
+        case .uploading: "Transcribing"
+        case .transcribed: "Waiting for iCloud Drive"
+        case .failed: "Could not transcribe"
+        }
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        switch job.state {
+        case .waiting:
+            Image(systemName: "clock")
+                .foregroundStyle(.secondary)
+        case .uploading:
+            Image(systemName: "waveform")
+                .symbolEffect(.variableColor.iterative, options: .repeating)
+        case .transcribed:
+            Image(systemName: "icloud.slash")
+                .foregroundStyle(.secondary)
+        case .failed:
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+        }
+    }
+}
+
+extension View {
+    /// Draws a list row as a card on the canvas.
+    func card() -> some View {
+        self
+            .padding(16)
+            .background(Color.card, in: .rect(cornerRadius: 20, style: .continuous))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+    }
+}
+
+extension Transcript {
+    func loadText() async -> String? {
+        await Task.detached {
+            guard let store = AppGroup.transcriptStore() else { return nil }
+            return try? store.text(of: self)
+        }.value
+    }
+}
