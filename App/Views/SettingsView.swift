@@ -29,7 +29,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Check connection", action: runCheck)
+                    Button("Check connection", systemImage: "antenna.radiowaves.left.and.right", action: runCheck)
                         .disabled(Server(address: address) == nil)
                     switch check {
                     case .idle:

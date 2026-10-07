@@ -7,7 +7,7 @@ struct DictatorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
                 .environment(AppModel.shared)
         }
     }

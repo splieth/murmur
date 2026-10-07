@@ -12,6 +12,9 @@ final class AppModel {
     let recorder = Recorder()
     private(set) var jobs: [Job] = []
     private(set) var transcripts: [Transcript] = []
+    /// False until the transcripts were listed once, so the empty state
+    /// does not flash at launch.
+    private(set) var isLoaded = false
     var notice: String?
 
     private let queue = AppGroup.queue
@@ -103,7 +106,10 @@ final class AppModel {
         jobs = queue.jobs()
         Task.detached {
             let transcripts = AppGroup.transcriptStore()?.list() ?? []
-            await MainActor.run { self.transcripts = transcripts }
+            await MainActor.run {
+                self.transcripts = transcripts
+                self.isLoaded = true
+            }
         }
     }
 
