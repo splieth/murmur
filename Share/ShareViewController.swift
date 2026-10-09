@@ -126,34 +126,21 @@ struct ShareView: View {
     let model: ShareModel
     let close: () -> Void
 
+    private var isBusy: Bool {
+        model.items.contains { if case .transcribing = $0.phase { true } else { false } }
+    }
+
     var body: some View {
         NavigationStack {
-            List(model.items) { item in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(item.name)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    switch item.phase {
-                    case .transcribing:
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("Transcribing")
-                        }
-                    case .done(let text):
-                        Text(text)
-                            .textSelection(.enabled)
-                        Button("Copy", systemImage: "doc.on.doc") {
-                            UIPasteboard.general.string = text
-                        }
-                        .buttonStyle(.bordered)
-                    case .nothingHeard:
-                        Text("There was no speech in this file.")
-                    case .failed(let message):
-                        Text(message).foregroundStyle(.red)
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(model.items) { item in
+                        ItemCard(item: item)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(16)
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Dictator")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -162,7 +149,7 @@ struct ShareView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if model.items.contains(where: { if case .transcribing = $0.phase { true } else { false } }) {
+                if isBusy {
                     Text("You can close this. The transcript still ends up in iCloud Drive.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -171,5 +158,51 @@ struct ShareView: View {
                 }
             }
         }
+        .tint(.primary)
+    }
+}
+
+private struct ItemCard: View {
+    let item: ShareModel.Item
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(item.name)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
+            switch item.phase {
+            case .transcribing:
+                Label("Transcribing", systemImage: "waveform")
+                    .symbolEffect(.variableColor.iterative, options: .repeating)
+            case .done(let text):
+                Text(text)
+                    .lineSpacing(4)
+                    .textSelection(.enabled)
+                Button {
+                    UIPasteboard.general.string = text
+                    copied = true
+                } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .contentTransition(.symbolEffect(.replace))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(.systemBackground))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(.primary, in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.success, trigger: copied) { _, new in new }
+            case .nothingHeard:
+                Text("There was no speech in this file.")
+                    .foregroundStyle(.secondary)
+            case .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20, style: .continuous))
     }
 }
