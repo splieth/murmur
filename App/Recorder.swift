@@ -31,6 +31,7 @@ final class Recorder {
 
     private(set) var startedAt: Date?
     var isRecording: Bool { startedAt != nil }
+    private(set) var levels: [SoundLevel] = .silence
 
     /// Called when iOS ends the recording, for example for a phone call.
     var onInterruption: (() -> Void)?
@@ -39,6 +40,7 @@ final class Recorder {
     private var file: URL?
     private var isBusy = false
     private var interruptions: Task<Void, Never>?
+    private var meter: Task<Void, Never>?
 
     static var folder: URL {
         AppGroup.container.appending(path: "Recordings", directoryHint: .isDirectory)
@@ -69,6 +71,7 @@ final class Recorder {
             content: ActivityContent(state: .init(startedAt: now), staleDate: nil)
         )
         watchInterruptions()
+        watchLevels()
         publishState(true)
     }
 
@@ -79,6 +82,7 @@ final class Recorder {
         self.startedAt = nil
         self.file = nil
         interruptions?.cancel()
+        meter?.cancel()
         await capture.stop()
         endActivities()
         publishState(false)
@@ -133,6 +137,18 @@ final class Recorder {
         }
     }
 
+    private func watchLevels() {
+        levels = .silence
+        meter = Task { [weak self, capture] in
+            while !Task.isCancelled {
+                let level = await capture.level()
+                guard !Task.isCancelled else { return }
+                self?.levels.push(level)
+                try? await Task.sleep(for: .seconds(SoundLevel.interval))
+            }
+        }
+    }
+
     private func publishState(_ recording: Bool) {
         RecordingState.isRecording = recording
         ControlCenter.shared.reloadControls(ofKind: RecordingState.controlKind)
@@ -149,6 +165,22 @@ private final class AudioCapture: @unchecked Sendable {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             queue.async {
                 continuation.resume(with: Result { try self.startOnQueue(writingTo: url) })
+            }
+        }
+    }
+
+    /// How loud the last moment was, from 0 for silence to 1.
+    func level() async -> Float {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                guard let recorder = self.recorder else {
+                    continuation.resume(returning: 0)
+                    return
+                }
+                recorder.updateMeters()
+                // Speech sits between about -50 and 0 dB.
+                let decibels = recorder.averagePower(forChannel: 0)
+                continuation.resume(returning: max(0, min(1, (decibels + 50) / 50)))
             }
         }
     }
@@ -175,6 +207,7 @@ private final class AudioCapture: @unchecked Sendable {
             AVNumberOfChannelsKey: 1,
             AVEncoderBitRateKey: 32_000,
         ])
+        recorder.isMeteringEnabled = true
         guard recorder.record() else {
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
             throw RecorderError.couldNotStart
