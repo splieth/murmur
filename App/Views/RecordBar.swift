@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The record button and, while a recording runs, its time.
+/// The record button and, while a recording runs, its time and sound.
 struct RecordBar: View {
     let startedAt: Date?
+    let levels: [SoundLevel]
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -12,19 +13,12 @@ struct RecordBar: View {
     var body: some View {
         VStack(spacing: 18) {
             if let startedAt {
-                VStack(spacing: 2) {
+                VStack(spacing: 6) {
                     Text(startedAt, style: .timer)
                         .font(.system(size: 46, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .multilineTextAlignment(.center)
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(Color.record)
-                            .frame(width: 7, height: 7)
-                        Text("Recording")
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    Waveform(levels: levels)
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
             }

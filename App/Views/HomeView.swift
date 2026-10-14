@@ -51,7 +51,7 @@ struct HomeView: View {
                     if let notice = model.notice {
                         Toast(text: notice) { model.notice = nil }
                     }
-                    RecordBar(startedAt: model.recorder.startedAt, action: model.toggleRecording)
+                    LiveRecordBar()
                 }
                 .animation(.snappy, value: model.notice)
             }
@@ -99,6 +99,20 @@ struct HomeView: View {
             }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = transcript }
         }
+    }
+}
+
+/// Reads the sound levels itself, so only the bar is redrawn when they
+/// change several times a second.
+private struct LiveRecordBar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        RecordBar(
+            startedAt: model.recorder.startedAt,
+            levels: model.recorder.levels,
+            action: model.toggleRecording
+        )
     }
 }
 
