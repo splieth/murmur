@@ -54,22 +54,20 @@ final class Recorder {
 
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let url = Self.folder.appending(path: "\(UUID().uuidString).m4a")
+        let now = Date()
+        // iOS stops a recording that was started from the background unless
+        // a Live Activity shows it, so the activity comes first.
+        startActivity(at: now)
         do {
             try await capture.start(writingTo: url)
         } catch {
+            recordingLog.error("Recording did not start: \(error, privacy: .public)")
             try? FileManager.default.removeItem(at: url)
+            endActivities()
             throw error
         }
-
-        let now = Date()
         file = url
         startedAt = now
-        // iOS stops a recording that was started from the background unless
-        // a Live Activity shows it.
-        _ = try? Activity.request(
-            attributes: RecordingActivity(),
-            content: ActivityContent(state: .init(startedAt: now), staleDate: nil)
-        )
         watchInterruptions()
         watchLevels()
         publishState(true)
@@ -98,9 +96,23 @@ final class Recorder {
         try? FileManager.default.removeItem(at: Self.folder)
     }
 
+    private func startActivity(at date: Date) {
+        do {
+            _ = try Activity.request(
+                attributes: RecordingActivity(),
+                content: ActivityContent(state: .init(startedAt: date), staleDate: nil)
+            )
+        } catch {
+            recordingLog.error("Live Activity did not start: \(error, privacy: .public)")
+        }
+    }
+
+    /// Ends the activities that exist right now. One that starts while
+    /// this is still running is left alone.
     private func endActivities() {
+        let ids = Set(Activity<RecordingActivity>.activities.map(\.id))
         Task {
-            for activity in Activity<RecordingActivity>.activities {
+            for activity in Activity<RecordingActivity>.activities where ids.contains(activity.id) {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
@@ -198,8 +210,16 @@ private final class AudioCapture: @unchecked Sendable {
 
     private func startOnQueue(writingTo url: URL) throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .default)
-        try session.setActive(true)
+        do {
+            try session.setCategory(.record, mode: .default)
+            try session.setActive(true)
+        } catch {
+            // From the background iOS only activates a session that mixes
+            // with other audio. In the foreground the plain one is better,
+            // because it pauses music instead of recording it.
+            try session.setCategory(.playAndRecord, mode: .default, options: .mixWithOthers)
+            try session.setActive(true)
+        }
         // Whisper works at 16 kHz mono, so anything more only makes the upload bigger.
         let recorder = try AVAudioRecorder(url: url, settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
