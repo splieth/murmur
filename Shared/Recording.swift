@@ -2,6 +2,7 @@ import ActivityKit
 import AppIntents
 import DictatorKit
 import Foundation
+import OSLog
 
 struct RecordingActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
@@ -47,3 +48,5 @@ struct ToggleRecordingIntent: SetValueIntent, AudioRecordingIntent, LiveActivity
 enum RecordingBridge {
     static var setRecording: ((Bool) async throws -> Void)?
 }
+
+let recordingLog = Logger(subsystem: "com.splieth.dictator", category: "recording")
