@@ -225,6 +225,21 @@ final class Flag: @unchecked Sendable {
         #expect(failure.retryable)
     }
 
+    @Test func submittingTwiceUploadsOnce() async throws {
+        let harness = Harness(answers: [hello, hello])
+        let job = try harness.record()
+
+        harness.pipeline.submit(job)
+        harness.pipeline.submit(job)
+
+        guard case .saved = await harness.result() else {
+            Issue.record("expected a saved transcript")
+            return
+        }
+        #expect(StubSidecar.requests(to: harness.server).count == 1)
+        #expect(harness.store.list().count == 1)
+    }
+
     @Test func deleteRemovesTheJob() async throws {
         let harness = Harness(answers: [])
         let job = try harness.record()

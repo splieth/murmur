@@ -23,6 +23,8 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
     private let lostUploadGrace: Duration
     private let lock = NSLock()
     private var buffers: [Int: Data] = [:]
+    /// Jobs this process is uploading, so the same one is never sent twice.
+    private var active: Set<UUID> = []
     private var listener: (@Sendable (Event) -> Void)?
     private var backgroundCompletion: (@Sendable () -> Void)?
     private var session: URLSession!
@@ -74,6 +76,11 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
     }
 
     public func submit(_ job: Job) {
+        guard lock.withLock({ active.insert(job.id).inserted }) else { return }
+        var started = false
+        defer {
+            if !started { lock.withLock { _ = active.remove(job.id) } }
+        }
         var job = job
         guard let server = server() else {
             fail(&job, Failure(message: "No server address is set.", retryable: true), countAttempt: false)
@@ -91,10 +98,17 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
             job.owner = name
             try queue.update(job)
             task.resume()
+            started = true
             emit(.started(job))
         } catch {
             fail(&job, Failure(message: error.localizedDescription, retryable: false), countAttempt: true)
         }
+    }
+
+    /// Ends the session once its uploads are done. The app does this with
+    /// the share extension's session, which only one process may hold.
+    public func invalidate() {
+        session.finishTasksAndInvalidate()
     }
 
     /// Starts everything that is not on its way: new jobs, jobs that failed
@@ -123,7 +137,8 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
         try? await Task.sleep(for: lostUploadGrace)
         let stillInFlight = await jobsInFlight()
         for job in maybeLost where !stillInFlight.contains(job.id) {
-            if let current = queue.job(job.id), current.state == .uploading {
+            // A cancelled upload has turned into a waiting job by now.
+            if let current = queue.job(job.id), current.state == .uploading || current.state == .waiting {
                 submit(current)
             }
         }
@@ -158,9 +173,9 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         let body = lock.withLock { buffers.removeValue(forKey: task.taskIdentifier) } ?? Data()
-        guard let id = task.taskDescription.flatMap(UUID.init(uuidString:)), var job = queue.job(id) else {
-            return
-        }
+        guard let id = task.taskDescription.flatMap(UUID.init(uuidString:)) else { return }
+        lock.withLock { _ = active.remove(id) }
+        guard var job = queue.job(id) else { return }
         try? FileManager.default.removeItem(at: queue.bodyURL(for: job))
 
         if let error {
