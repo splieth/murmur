@@ -44,22 +44,21 @@ final class ShareModel {
 
     private(set) var items: [Item] = []
     private let queue = AppGroup.queue
-    private var pipeline: Pipeline?
+
+    /// iOS reuses the extension's process for the next share, and a
+    /// background session may exist only once in a process.
+    private static let pipeline = Pipeline(
+        name: session,
+        configuration: Pipeline.backgroundConfiguration(identifier: session, appGroup: AppGroup.identifier),
+        queue: AppGroup.queue,
+        server: { Settings().server },
+        store: { AppGroup.transcriptStore() }
+    )
 
     func start(_ providers: [NSItemProvider]) {
-        let pipeline = Pipeline(
-            name: Self.session,
-            configuration: Pipeline.backgroundConfiguration(
-                identifier: Self.session, appGroup: AppGroup.identifier
-            ),
-            queue: queue,
-            server: { Settings().server },
-            store: { AppGroup.transcriptStore() }
-        )
-        pipeline.onEvent { [weak self] event in
+        Self.pipeline.onEvent { [weak self] event in
             Task { @MainActor in self?.handle(event) }
         }
-        self.pipeline = pipeline
 
         for provider in providers {
             guard let type = Self.mediaType(of: provider) else { continue }
@@ -89,7 +88,7 @@ final class ShareModel {
         case .success(let job):
             items[index].job = job.id
             items[index].name = job.title ?? items[index].name
-            pipeline?.submit(job)
+            Self.pipeline.submit(job)
         case .failure(let error):
             items[index].phase = .failed(error.localizedDescription)
         }
