@@ -29,6 +29,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         handleEventsForBackgroundURLSession identifier: String,
         completionHandler: @escaping @Sendable () -> Void
     ) {
-        AppModel.shared.pipeline(for: identifier).setBackgroundCompletion(completionHandler)
+        AppModel.shared.pipeline(for: identifier).setBackgroundCompletion {
+            completionHandler()
+            Task { @MainActor in AppModel.shared.release(identifier) }
+        }
     }
 }

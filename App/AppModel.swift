@@ -19,6 +19,7 @@ final class AppModel {
 
     private let queue = AppGroup.queue
     private var pipelines: [String: Pipeline] = [:]
+    private var refreshes = 0
 
     private init() {
         RecordingBridge.setRecording = { [weak self] recording in
@@ -97,20 +98,41 @@ final class AppModel {
 
     func delete(_ transcript: Transcript) {
         transcripts.removeAll { $0 == transcript }
-        Task.detached {
-            try? AppGroup.transcriptStore()?.delete(transcript)
+        Task {
+            do {
+                try await Task.detached {
+                    guard let store = AppGroup.transcriptStore() else {
+                        throw Failure(message: "iCloud Drive is not available.", retryable: true)
+                    }
+                    try store.delete(transcript)
+                }.value
+            } catch {
+                notice = "The transcript could not be deleted: \(error.localizedDescription)"
+            }
+            refresh()
         }
     }
 
     func refresh() {
         jobs = queue.jobs()
+        refreshes += 1
+        let current = refreshes
         Task.detached {
             let transcripts = AppGroup.transcriptStore()?.list() ?? []
             await MainActor.run {
+                // A listing that was overtaken by a newer one is out of date.
+                guard current == self.refreshes else { return }
                 self.transcripts = transcripts
                 self.isLoaded = true
             }
         }
+    }
+
+    /// Lets go of the share extension's session, so the extension can use
+    /// it again. The app's own session stays.
+    func release(_ identifier: String) {
+        guard identifier != Self.uploadSession else { return }
+        pipelines.removeValue(forKey: identifier)?.invalidate()
     }
 
     private func finishRecording() async {
