@@ -14,6 +14,15 @@ struct HomeView: View {
                 ForEach(model.jobs) { job in
                     JobRow(job: job, retry: { model.retry(job) }, delete: { model.delete(job) })
                         .card()
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("Delete", systemImage: "trash") { model.delete(job) }
+                                .tint(.red)
+                            Button("Try again", systemImage: "arrow.clockwise") { model.retry(job) }
+                        }
+                        .contextMenu {
+                            Button("Try again", systemImage: "arrow.clockwise") { model.retry(job) }
+                            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(job) }
+                        }
                 }
                 ForEach(Day.group(model.transcripts)) { day in
                     Text(day.title)
@@ -95,7 +104,13 @@ struct HomeView: View {
         }
         .contextMenu {
             Button("Copy", systemImage: "doc.on.doc") {
-                Task { UIPasteboard.general.string = await transcript.loadText() }
+                Task {
+                    if let text = await transcript.loadText() {
+                        UIPasteboard.general.string = text
+                    } else {
+                        model.notice = "This transcript could not be read."
+                    }
+                }
             }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = transcript }
         }
@@ -169,7 +184,8 @@ private struct Toast: View {
             .onTapGesture(perform: dismiss)
             .task(id: text) {
                 AccessibilityNotification.Announcement(text).post()
-                try? await Task.sleep(for: .seconds(5))
+                // A newer notice cancels this task and must not be dismissed by it.
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
                 dismiss()
             }
     }

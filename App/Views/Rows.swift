@@ -4,6 +4,7 @@ import SwiftUI
 struct TranscriptRow: View {
     let transcript: Transcript
     @State private var preview: String?
+    @State private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -24,13 +25,19 @@ struct TranscriptRow: View {
             .font(.footnote.weight(.medium))
             .foregroundStyle(.secondary)
 
-            Text(preview ?? "Loading the first lines of this transcript, which takes a moment.")
-                .lineLimit(3)
-                .redacted(reason: preview == nil ? .placeholder : [])
+            if failed {
+                Text("This transcript could not be read.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(preview ?? "Loading the first lines of this transcript, which takes a moment.")
+                    .lineLimit(3)
+                    .redacted(reason: preview == nil ? .placeholder : [])
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: transcript) {
-            preview = await transcript.loadText() ?? ""
+            preview = await transcript.loadText()
+            failed = preview == nil
         }
     }
 }
@@ -110,10 +117,17 @@ extension View {
 }
 
 extension Transcript {
+    /// Nil when the file cannot be read, for example because iCloud has
+    /// not downloaded it and the phone is offline.
     func loadText() async -> String? {
-        await Task.detached {
-            guard let store = AppGroup.transcriptStore() else { return nil }
-            return try? store.text(of: self)
-        }.value
+        await withCheckedContinuation { continuation in
+            readQueue.async {
+                continuation.resume(returning: try? AppGroup.transcriptStore()?.text(of: self))
+            }
+        }
     }
 }
+
+/// Reading can block while iCloud downloads a file, so it stays off the
+/// threads Swift's tasks share.
+private let readQueue = DispatchQueue(label: "com.splieth.dictator.read", attributes: .concurrent)

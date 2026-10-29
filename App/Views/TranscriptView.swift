@@ -4,6 +4,7 @@ import SwiftUI
 struct TranscriptView: View {
     let transcript: Transcript
     @State private var text: String?
+    @State private var failed = false
     @State private var copied = false
 
     var body: some View {
@@ -18,10 +19,15 @@ struct TranscriptView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                Text(text ?? "")
-                    .font(.body)
-                    .lineSpacing(6)
-                    .textSelection(.enabled)
+                if failed {
+                    Text("This transcript could not be read. It may not be downloaded from iCloud yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(text ?? "")
+                        .font(.body)
+                        .lineSpacing(6)
+                        .textSelection(.enabled)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 22)
@@ -60,7 +66,8 @@ struct TranscriptView: View {
             }
         }
         .task {
-            text = await transcript.loadText() ?? ""
+            text = await transcript.loadText()
+            failed = text == nil
         }
     }
 }
