@@ -36,7 +36,7 @@ extension Outcome {
             return
         }
         guard let response = try? JSONDecoder().decode(TranscribeResponse.self, from: body) else {
-            self = .failed(Failure(message: "The sidecar sent an answer Dictator cannot read.", retryable: true))
+            self = .failed(Failure(message: "The sidecar sent an answer Murmur cannot read.", retryable: true))
             return
         }
         let text = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

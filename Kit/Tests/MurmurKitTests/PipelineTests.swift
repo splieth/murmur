@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DictatorKit
+@testable import MurmurKit
 
 /// A pipeline against a stubbed sidecar, with its folders in a temp directory.
 struct Harness {

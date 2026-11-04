@@ -1,9 +1,9 @@
 import Foundation
-@testable import DictatorKit
+@testable import MurmurKit
 
 func temporaryDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory
-        .appending(path: "dictator-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        .appending(path: "murmur-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }

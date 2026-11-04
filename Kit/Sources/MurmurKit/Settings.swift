@@ -2,8 +2,11 @@ import Foundation
 import Security
 
 public enum AppGroup {
-    public static let identifier = "group.com.splieth.dictator"
-    public static let cloudContainer = "iCloud.com.splieth.dictator"
+    /// The app's bundle identifier, which every other identifier builds on.
+    /// It comes from the BUNDLE_PREFIX build setting by way of Info.plist.
+    public static let base = Bundle.main.object(forInfoDictionaryKey: "MurmurIdentifier") as? String ?? "murmur"
+    public static let identifier = "group.\(base)"
+    public static let cloudContainer = "iCloud.\(base)"
 
     /// Falls back to the app's own folder when the group is missing, which
     /// only happens in a build without the entitlement.
@@ -20,7 +23,7 @@ public enum AppGroup {
         JobQueue(root: container.appending(path: "Queue", directoryHint: .isDirectory))
     }
 
-    /// The Dictator folder in iCloud Drive, or nil when iCloud is off. The
+    /// The Murmur folder in iCloud Drive, or nil when iCloud is off. The
     /// first call can take a moment, so keep it off the main thread.
     public static func transcriptStore() -> TranscriptStore? {
         if let cloud = FileManager.default.url(forUbiquityContainerIdentifier: cloudContainer) {
@@ -79,7 +82,7 @@ enum Keychain {
     private static func base(_ key: String) -> [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "dictator",
+            kSecAttrService: "murmur",
             kSecAttrAccount: key,
             kSecAttrAccessGroup: AppGroup.identifier,
         ]

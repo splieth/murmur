@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DictatorKit
+@testable import MurmurKit
 
 @Suite struct JobQueueTests {
     @Test func addCopiesTheAudio() throws {

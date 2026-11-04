@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "DictatorKit",
+    name: "MurmurKit",
     platforms: [.iOS(.v18), .macOS(.v15)],
-    products: [.library(name: "DictatorKit", targets: ["DictatorKit"])],
+    products: [.library(name: "MurmurKit", targets: ["MurmurKit"])],
     targets: [
-        .target(name: "DictatorKit"),
-        .testTarget(name: "DictatorKitTests", dependencies: ["DictatorKit"]),
+        .target(name: "MurmurKit"),
+        .testTarget(name: "MurmurKitTests", dependencies: ["MurmurKit"]),
     ]
 )

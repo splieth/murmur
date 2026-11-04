@@ -1,18 +1,18 @@
 import Foundation
 import Testing
-@testable import DictatorKit
+@testable import MurmurKit
 
-/// Talks to a running sidecar. Set DICTATOR_SIDECAR to its address and
-/// DICTATOR_AUDIO to a recording of somebody speaking.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["DICTATOR_SIDECAR"] != nil))
+/// Talks to a running sidecar. Set MURMUR_SIDECAR to its address and
+/// MURMUR_AUDIO to a recording of somebody speaking.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["MURMUR_SIDECAR"] != nil))
 struct LiveTests {
     @Test func transcribesARecording() async throws {
         let environment = ProcessInfo.processInfo.environment
         let server = try #require(Server(
-            address: environment["DICTATOR_SIDECAR"] ?? "",
-            token: environment["DICTATOR_TOKEN"] ?? ""
+            address: environment["MURMUR_SIDECAR"] ?? "",
+            token: environment["MURMUR_TOKEN"] ?? ""
         ))
-        let audio = URL(fileURLWithPath: try #require(environment["DICTATOR_AUDIO"]))
+        let audio = URL(fileURLWithPath: try #require(environment["MURMUR_AUDIO"]))
         let directory = temporaryDirectory()
         let queue = JobQueue(root: directory.appending(path: "Queue"))
         let store = TranscriptStore(directory: directory.appending(path: "Transcripts"))

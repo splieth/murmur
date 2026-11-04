@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DictatorKit
+@testable import MurmurKit
 
 @Suite struct ServerTests {
     @Test(arguments: [
@@ -89,7 +89,7 @@ import Testing
 
     @Test func unreadableAnswerCanBeRetried() {
         #expect(Outcome(status: 200, body: Data("<html>".utf8))
-            == .failed(Failure(message: "The sidecar sent an answer Dictator cannot read.", retryable: true)))
+            == .failed(Failure(message: "The sidecar sent an answer Murmur cannot read.", retryable: true)))
     }
 }
 
