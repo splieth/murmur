@@ -1,2 +1,4 @@
-// Put DEVELOPMENT_TEAM = <your team id> into Local.xcconfig, which git ignores.
+// Every identifier starts with this prefix. To build under your own account,
+// set BUNDLE_PREFIX and DEVELOPMENT_TEAM in Local.xcconfig, which git ignores.
+BUNDLE_PREFIX = com.splieth
 #include? "Local.xcconfig"

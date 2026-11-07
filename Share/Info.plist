@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Dictator</string>
+	<string>Murmur</string>
+	<key>MurmurIdentifier</key>
+	<string>$(BUNDLE_PREFIX).murmur</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

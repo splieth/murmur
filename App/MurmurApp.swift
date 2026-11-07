@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct DictatorApp: App {
+struct MurmurApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {

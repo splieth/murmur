@@ -1,4 +1,4 @@
-import DictatorKit
+import MurmurKit
 import Foundation
 import Observation
 
@@ -7,7 +7,7 @@ import Observation
 final class AppModel {
     static let shared = AppModel()
 
-    static let uploadSession = "com.splieth.dictator.upload"
+    static let uploadSession = "\(AppGroup.base).upload"
 
     let recorder = Recorder()
     private(set) var jobs: [Job] = []

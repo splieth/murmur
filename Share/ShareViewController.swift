@@ -1,4 +1,4 @@
-import DictatorKit
+import MurmurKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -40,7 +40,7 @@ final class ShareModel {
         var job: UUID?
     }
 
-    static let session = "com.splieth.dictator.share.upload"
+    static let session = "\(AppGroup.base).share.upload"
 
     private(set) var items: [Item] = []
     private let queue = AppGroup.queue
@@ -78,7 +78,7 @@ final class ShareModel {
             }
         }
         if items.isEmpty {
-            items = [Item(name: "Nothing to transcribe", phase: .failed("Dictator only takes audio and video files."))]
+            items = [Item(name: "Nothing to transcribe", phase: .failed("Murmur only takes audio and video files."))]
         }
     }
 
@@ -140,7 +140,7 @@ struct ShareView: View {
                 .padding(16)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Dictator")
+            .navigationTitle("Murmur")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

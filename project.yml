@@ -1,6 +1,5 @@
-name: Dictator
+name: Murmur
 options:
-  bundleIdPrefix: com.splieth
   deploymentTarget:
     iOS: "18.0"
 configFiles:
@@ -14,52 +13,71 @@ settings:
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: YES
 packages:
-  DictatorKit:
+  MurmurKit:
     path: Kit
 targets:
-  Dictator:
+  Murmur:
     type: application
     platform: iOS
     sources: [App, Shared]
     dependencies:
-      - package: DictatorKit
-      - target: DictatorShare
-      - target: DictatorWidgets
+      - package: MurmurKit
+      - target: MurmurShare
+      - target: MurmurWidgets
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.splieth.dictator
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).murmur
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/Dictator.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/Murmur.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  DictatorShare:
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      # Xcode fills build settings into Info.plist values but not into its
+      # keys, and the iCloud container is a key.
+      - name: Show the iCloud folder in Files
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        script: |
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          container=":NSUbiquitousContainers:iCloud.$BUNDLE_PREFIX.murmur"
+          buddy=/usr/libexec/PlistBuddy
+          "$buddy" -c "Delete :NSUbiquitousContainers" "$plist" 2>/dev/null || true
+          "$buddy" -c "Add :NSUbiquitousContainers dict" \
+            -c "Add $container dict" \
+            -c "Add $container:NSUbiquitousContainerIsDocumentScopePublic bool true" \
+            -c "Add $container:NSUbiquitousContainerName string Murmur" \
+            -c "Add $container:NSUbiquitousContainerSupportedFolderLevels string Any" \
+            "$plist"
+  MurmurShare:
     type: app-extension
     platform: iOS
     sources: [Share]
     dependencies:
-      - package: DictatorKit
+      - package: MurmurKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.splieth.dictator.share
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).murmur.share
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Share/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Share/DictatorShare.entitlements
-  DictatorWidgets:
+        CODE_SIGN_ENTITLEMENTS: Share/MurmurShare.entitlements
+  MurmurWidgets:
     type: app-extension
     platform: iOS
     sources: [Widgets, Shared]
     dependencies:
-      - package: DictatorKit
+      - package: MurmurKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.splieth.dictator.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).murmur.widgets
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Widgets/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Widgets/DictatorWidgets.entitlements
+        CODE_SIGN_ENTITLEMENTS: Widgets/MurmurWidgets.entitlements
 schemes:
-  Dictator:
+  Murmur:
     build:
       targets:
-        Dictator: all
+        Murmur: all
     run:
       config: Debug

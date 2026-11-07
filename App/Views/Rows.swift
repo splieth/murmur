@@ -1,4 +1,4 @@
-import DictatorKit
+import MurmurKit
 import SwiftUI
 
 struct TranscriptRow: View {
@@ -130,4 +130,4 @@ extension Transcript {
 
 /// Reading can block while iCloud downloads a file, so it stays off the
 /// threads Swift's tasks share.
-private let readQueue = DispatchQueue(label: "com.splieth.dictator.read", attributes: .concurrent)
+private let readQueue = DispatchQueue(label: "murmur.read", attributes: .concurrent)

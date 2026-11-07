@@ -1,6 +1,6 @@
 import ActivityKit
 import AVFoundation
-import DictatorKit
+import MurmurKit
 import UIKit
 import WidgetKit
 
@@ -12,9 +12,9 @@ enum RecorderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .microphoneDenied:
-            "Dictator may not use the microphone. You can allow it in Settings."
+            "Murmur may not use the microphone. You can allow it in Settings."
         case .permissionNeedsApp:
-            "Open Dictator once to allow the microphone."
+            "Open Murmur once to allow the microphone."
         case .couldNotStart:
             "The recording could not be started."
         }
@@ -170,7 +170,7 @@ final class Recorder {
 /// The audio session and the recorder can block for seconds, for example
 /// while a Bluetooth route comes up, so they get their own queue.
 private final class AudioCapture: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.splieth.dictator.audio")
+    private let queue = DispatchQueue(label: "murmur.audio")
     private var recorder: AVAudioRecorder?
 
     func start(writingTo url: URL) async throws {

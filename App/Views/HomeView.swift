@@ -1,4 +1,4 @@
-import DictatorKit
+import MurmurKit
 import SwiftUI
 
 struct HomeView: View {
@@ -44,11 +44,11 @@ struct HomeView: View {
                     ContentUnavailableView(
                         "No transcripts yet",
                         systemImage: "waveform",
-                        description: Text("Record something, or share an audio file to Dictator.")
+                        description: Text("Record something, or share an audio file to Murmur.")
                     )
                 }
             }
-            .navigationTitle("Dictator")
+            .navigationTitle("Murmur")
             .navigationDestination(for: Transcript.self) { transcript in
                 TranscriptView(transcript: transcript)
             }

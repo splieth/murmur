@@ -4,7 +4,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct DictatorWidgets: WidgetBundle {
+struct MurmurWidgets: WidgetBundle {
     var body: some Widget {
         RecordControl()
         RecordingLiveActivity()

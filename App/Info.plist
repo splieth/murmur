@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Dictator</string>
+	<string>Murmur</string>
+	<key>MurmurIdentifier</key>
+	<string>$(BUNDLE_PREFIX).murmur</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSAppTransportSecurity</key>
@@ -12,23 +14,11 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Dictator sends your recordings to the whisper-sidecar on your network.</string>
+	<string>Murmur sends your recordings to the whisper-sidecar on your network.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dictator records what you say so it can be transcribed.</string>
+	<string>Murmur records what you say so it can be transcribed.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<key>NSUbiquitousContainers</key>
-	<dict>
-		<key>iCloud.com.splieth.dictator</key>
-		<dict>
-			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
-			<true/>
-			<key>NSUbiquitousContainerName</key>
-			<string>Dictator</string>
-			<key>NSUbiquitousContainerSupportedFolderLevels</key>
-			<string>Any</string>
-		</dict>
-	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

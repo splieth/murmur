@@ -1,6 +1,6 @@
 import ActivityKit
 import AppIntents
-import DictatorKit
+import MurmurKit
 import Foundation
 import OSLog
 
@@ -13,7 +13,7 @@ struct RecordingActivity: ActivityAttributes {
 /// What the Control Center toggle shows. The app writes it, the widget
 /// extension reads it.
 enum RecordingState {
-    static let controlKind = "com.splieth.dictator.record"
+    static let controlKind = "\(AppGroup.base).record"
 
     static var isRecording: Bool {
         get { AppGroup.defaults.bool(forKey: "recording") }
@@ -49,4 +49,4 @@ enum RecordingBridge {
     static var setRecording: ((Bool) async throws -> Void)?
 }
 
-let recordingLog = Logger(subsystem: "com.splieth.dictator", category: "recording")
+let recordingLog = Logger(subsystem: AppGroup.base, category: "recording")

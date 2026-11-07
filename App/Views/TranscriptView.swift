@@ -1,4 +1,4 @@
-import DictatorKit
+import MurmurKit
 import SwiftUI
 
 struct TranscriptView: View {

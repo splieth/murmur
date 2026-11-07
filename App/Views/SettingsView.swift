@@ -1,4 +1,4 @@
-import DictatorKit
+import MurmurKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -25,7 +25,7 @@ struct SettingsView: View {
                 } header: {
                     Text("whisper-sidecar")
                 } footer: {
-                    Text("The address of your sidecar. Without http:// or https://, Dictator uses https for host names and http for IP addresses.")
+                    Text("The address of your sidecar. Without http:// or https://, Murmur uses https for host names and http for IP addresses.")
                 }
 
                 Section {
