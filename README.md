@@ -1,9 +1,10 @@
-# Dictator
+# Murmur
 
 An iOS app that records what you say and sends it to
 [whisper-sidecar](https://github.com/splieth/whisper-sidecar). The
-transcript is saved as a Markdown file in the Dictator folder in iCloud
-Drive.
+transcript is saved as a Markdown file in the Murmur folder in iCloud
+Drive. The [website](https://murmur.splieth.com) has screenshots and a
+step-by-step [setup guide](https://murmur.splieth.com/setup/).
 
 There are three ways to get audio into it:
 
@@ -23,17 +24,23 @@ You need Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and
 a paid Apple Developer account, because of iCloud. The app runs on iOS 18
 and later.
 
-    echo "DEVELOPMENT_TEAM = ABCDE12345" > Local.xcconfig
+    cat > Local.xcconfig <<EOF
+    DEVELOPMENT_TEAM = ABCDE12345
+    BUNDLE_PREFIX = com.example
+    EOF
     xcodegen
-    open Dictator.xcodeproj
+    open Murmur.xcodeproj
 
-All identifiers start with `com.splieth`. To build under your own
-account, search for that prefix and replace it.
+`BUNDLE_PREFIX` is the start of every identifier: the bundle IDs, the app
+group and the iCloud container. Pick one your developer account can
+register. Without it the build uses `com.splieth`, which only works for
+the author's account.
 
 ## Connecting to the sidecar
 
-Enter the address and the API token of your sidecar in the app's
-settings.
+Install and start [whisper-sidecar](https://github.com/splieth/whisper-sidecar)
+first; the [setup guide](https://murmur.splieth.com/setup/) walks
+through it. Then enter its address and API token in the app's settings.
 
 The sidecar listens on `127.0.0.1`, which the simulator can reach as
 `127.0.0.1:7702`. For a phone, publish the sidecar in your tailnet:
@@ -51,7 +58,7 @@ Every device in the tailnet can reach the sidecar after that, so set
 The tests fake the sidecar. One test talks to a real one if you tell it
 where it is:
 
-    DICTATOR_SIDECAR=127.0.0.1:7702 DICTATOR_AUDIO=note.m4a \
+    MURMUR_SIDECAR=127.0.0.1:7702 MURMUR_AUDIO=note.m4a \
         swift test --filter LiveTests
 
 ## License
