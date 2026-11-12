@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ if .IsHome }}{{ site.Title }}: {{ site.Params.tagline }}{{ else }}{{ .Title }} | {{ site.Title }}{{ end }}</title>
+  <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}">
+  <meta property="og:title" content="{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} | {{ site.Title }}{{ end }}">
+  <meta property="og:description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ .Permalink }}">
+  <meta property="og:image" content="{{ "img/home-light.png" | absURL }}">
+  <link rel="canonical" href="{{ .Permalink }}">
+  <link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ "css/site.css" | relURL }}">
+</head>
+<body{{ if .IsHome }} class="home"{{ end }}>
+  <a class="skip" href="#content">Skip to the content</a>
+  <header class="top">
+    <a class="brand" href="{{ "/" | relURL }}"{{ if .IsHome }} aria-current="page"{{ end }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><rect x="5" y="9" width="2" height="6" rx="1"/><rect x="9" y="6" width="2" height="12" rx="1"/><rect x="13" y="8" width="2" height="8" rx="1"/><rect x="17" y="10" width="2" height="4" rx="1"/></svg>
+      {{ site.Title }}
+    </a>
+    <nav aria-label="Pages">
+      {{ $current := . }}
+      {{ range site.Menus.main }}
+      <a href="{{ .URL }}"{{ if eq $current.RelPermalink .URL }} aria-current="page"{{ end }}>{{ .Name }}</a>
+      {{ end }}
+      <a href="{{ site.Params.source }}">GitHub</a>
+    </nav>
+  </header>
+  <main id="content">
+    {{ block "main" . }}{{ end }}
+  </main>
+  <footer class="bottom">
+    <p>Murmur is a private project. This site sets no cookies and loads nothing from other servers.</p>
+    <p><a href="{{ "privacy/" | relURL }}">Privacy</a> · <a href="{{ site.Params.source }}">Murmur on GitHub</a> · <a href="{{ site.Params.sidecar }}">whisper-sidecar on GitHub</a></p>
+  </footer>
+</body>
+</html>

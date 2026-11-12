@@ -1,0 +1,7 @@
+{{ define "main" }}
+<article class="text page">
+  <h1>{{ .Title }}</h1>
+  {{ with .Params.lede }}<p class="lede">{{ . }}</p>{{ end }}
+  {{ .Content }}
+</article>
+{{ end }}

@@ -1,0 +1,24 @@
+baseURL = "https://murmur.splieth.com/"
+title = "Murmur"
+languageCode = "en"
+disableKinds = ["taxonomy", "term", "rss", "section"]
+enableRobotsTXT = true
+
+[params]
+  tagline = "Dictation on your own computer"
+  description = "Murmur is an iPhone app for dictation. A small server on your own Mac or PC turns what you say into text."
+  sidecar = "https://github.com/splieth/whisper-sidecar"
+  source = "https://github.com/splieth/murmur"
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[[menus.main]]
+  name = "Set it up"
+  pageRef = "/setup"
+  weight = 1
+
+[[menus.main]]
+  name = "Privacy"
+  pageRef = "/privacy"
+  weight = 2

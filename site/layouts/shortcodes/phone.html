@@ -1,0 +1,8 @@
+{{- $name := .Get "name" -}}
+<figure class="phone">
+  <picture>
+    <source srcset="{{ printf "img/%s-dark.png" $name | relURL }}" media="(prefers-color-scheme: dark)">
+    <img src="{{ printf "img/%s-light.png" $name | relURL }}" alt="{{ .Get "alt" }}" width="603" height="1311" loading="lazy">
+  </picture>
+  <figcaption>{{ .Get "text" }}</figcaption>
+</figure>

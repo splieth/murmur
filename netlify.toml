@@ -1,0 +1,13 @@
+# The web site about Murmur and whisper-sidecar, built with Hugo from `site/`.
+[build]
+base = "site"
+publish = "public"
+command = "hugo --gc --minify"
+
+[build.environment]
+HUGO_VERSION = "0.171.0"
+
+[[headers]]
+  for = "/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

@@ -1,0 +1,16 @@
+{{ define "main" }}
+<section class="hero">
+  <h1>{{ .Params.headline }}</h1>
+  <div class="wave" aria-hidden="true">
+    {{ range seq 40 }}<i style="--i:{{ . }}"></i>{{ end }}
+  </div>
+  <p class="lede">{{ .Params.lede }}</p>
+  <p class="actions">
+    <a class="button" href="{{ "setup/" | relURL }}">Set it up</a>
+    <a href="#how-it-works">How it works</a>
+  </p>
+</section>
+<article class="text">
+  {{ .Content }}
+</article>
+{{ end }}

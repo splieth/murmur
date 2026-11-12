@@ -5,3 +5,6 @@ DerivedData/
 xcuserdata/
 *.xcodeproj
 Local.xcconfig
+site/public/
+site/resources/
+.hugo_build.lock
