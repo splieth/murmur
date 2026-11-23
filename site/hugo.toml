@@ -1,6 +1,6 @@
 baseURL = "https://murmur.splieth.com/"
 title = "Murmur"
-languageCode = "en"
+locale = "en"
 disableKinds = ["taxonomy", "term", "rss", "section"]
 enableRobotsTXT = true
 
