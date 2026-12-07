@@ -1,0 +1,23 @@
+# Managed by splieth/repo-manager, don't edit.
+# The pipeline lives in splieth/workflows and runs this repo's make targets.
+# Repo variables: CI_RUNS_ON (default ubuntu-latest), DEPLOY_STAGE (default prod).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage to deploy to
+        default: prod
+
+jobs:
+  ci:
+    uses: splieth/workflows/.github/workflows/pipeline.yml@main
+    with:
+      runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+      deploy: ${{ github.event_name != 'pull_request' }}
+      stage: ${{ inputs.stage || vars.DEPLOY_STAGE || 'prod' }}
+    secrets: inherit
