@@ -39,6 +39,7 @@ public struct TranscriptStore: Sendable {
         _ text: String,
         date: Date,
         title: String? = nil,
+        metadata: Metadata = Metadata(),
         timeZone: TimeZone = .current
     ) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -49,8 +50,9 @@ public struct TranscriptStore: Sendable {
             url = directory.appending(path: "\(base) (\(counter)).md")
             counter += 1
         }
+        let document = Document(metadata: metadata, text: text)
         try coordinate(writingTo: url) { target in
-            try Data((text + "\n").utf8).write(to: target, options: .atomic)
+            try Data(document.content.utf8).write(to: target, options: .atomic)
         }
         return url
     }
@@ -66,15 +68,32 @@ public struct TranscriptStore: Sendable {
             .map { Transcript(url: $0) }
     }
 
-    /// Blocks while iCloud downloads a file that is not on the device.
-    public func text(of transcript: Transcript) throws -> String {
+    /// The text and what is attached to it. Blocks while iCloud downloads a
+    /// file that is not on the device.
+    public func read(_ transcript: Transcript) throws -> (text: String, metadata: Metadata) {
         var result = Result<String, any Error>.success("")
         var coordinationError: NSError?
         NSFileCoordinator().coordinate(readingItemAt: transcript.url, error: &coordinationError) { source in
             result = Result { try String(contentsOf: source, encoding: .utf8) }
         }
         if let coordinationError { throw coordinationError }
-        return try result.get().trimmingCharacters(in: .whitespacesAndNewlines)
+        let document = Document(content: try result.get())
+        return (document.text, document.metadata)
+    }
+
+    /// The text without the front matter.
+    public func text(of transcript: Transcript) throws -> String {
+        try read(transcript).text
+    }
+
+    /// Replaces contact and tags. The text and any front matter lines that
+    /// are not Murmur's stay as they are.
+    public func setMetadata(_ metadata: Metadata, for transcript: Transcript) throws {
+        try coordinate(writingTo: transcript.url) { target in
+            var document = Document(content: try String(contentsOf: target, encoding: .utf8))
+            document.metadata = metadata
+            try Data(document.content.utf8).write(to: target, options: .atomic)
+        }
     }
 
     public func delete(_ transcript: Transcript) throws {

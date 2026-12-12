@@ -84,6 +84,21 @@ final class Flag: @unchecked Sendable {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
     }
 
+    @Test func writesWhatWasAttachedToTheJob() async throws {
+        let harness = Harness(answers: [hello])
+        let job = try harness.record()
+        try harness.queue.setMetadata(Metadata(contact: "Anna Example", tags: ["todo"]), for: job)
+        harness.pipeline.submit(job)
+
+        guard case .saved(_, let url) = await harness.result() else {
+            Issue.record("expected a saved transcript")
+            return
+        }
+        let saved = try harness.store.read(Transcript(url: url))
+        #expect(saved.text == "Hallo Anna")
+        #expect(saved.metadata == Metadata(contact: "Anna Example", tags: ["todo"]))
+    }
+
     @Test func silenceDropsTheJobWithoutATranscript() async throws {
         let harness = Harness(answers: [silence])
         harness.pipeline.submit(try harness.record())

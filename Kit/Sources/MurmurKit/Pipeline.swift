@@ -232,7 +232,10 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
             return
         }
         do {
-            let url = try store.save(try queue.transcript(for: job), date: job.createdAt, title: job.title)
+            let url = try store.save(
+                try queue.transcript(for: job), date: job.createdAt, title: job.title,
+                metadata: queue.metadata(for: job)
+            )
             queue.remove(job.id)
             emit(.saved(job, url))
         } catch {
