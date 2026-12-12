@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TranscriptRow: View {
     let transcript: Transcript
+    let metadata: Metadata
     @State private var preview: String?
     @State private var failed = false
 
@@ -11,17 +12,20 @@ struct TranscriptRow: View {
             HStack(spacing: 6) {
                 if let date = transcript.date {
                     Text(date, format: .dateTime.hour().minute())
-                    if let title = transcript.title {
-                        Image(systemName: "square.and.arrow.down")
-                            .imageScale(.small)
-                        Text(title)
-                            .lineLimit(1)
-                    }
                 } else {
                     Text(transcript.name)
                         .lineLimit(1)
                 }
+                if let contact = metadata.contact {
+                    Label(contact, systemImage: "person.fill")
+                        .lineLimit(1)
+                }
+                if transcript.date != nil, let title = transcript.title {
+                    Label(title, systemImage: "square.and.arrow.down")
+                        .lineLimit(1)
+                }
             }
+            .labelStyle(.compact)
             .font(.footnote.weight(.medium))
             .foregroundStyle(.secondary)
 
@@ -32,6 +36,13 @@ struct TranscriptRow: View {
                 Text(preview ?? "Loading the first lines of this transcript, which takes a moment.")
                     .lineLimit(3)
                     .redacted(reason: preview == nil ? .placeholder : [])
+            }
+
+            if !metadata.tags.isEmpty {
+                Text(metadata.tags.map { "#\($0)" }.joined(separator: "  "))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,14 +131,20 @@ extension Transcript {
     /// Nil when the file cannot be read, for example because iCloud has
     /// not downloaded it and the phone is offline.
     func loadText() async -> String? {
-        await withCheckedContinuation { continuation in
-            readQueue.async {
-                continuation.resume(returning: try? AppGroup.transcriptStore()?.text(of: self))
-            }
+        await Files.run { try? AppGroup.transcriptStore()?.text(of: self) }
+    }
+}
+
+/// An icon and a text that sit closer together than in a standard label.
+private struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon.imageScale(.small)
+            configuration.title
         }
     }
 }
 
-/// Reading can block while iCloud downloads a file, so it stays off the
-/// threads Swift's tasks share.
-private let readQueue = DispatchQueue(label: "murmur.read", attributes: .concurrent)
+private extension LabelStyle where Self == CompactLabelStyle {
+    static var compact: CompactLabelStyle { CompactLabelStyle() }
+}

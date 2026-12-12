@@ -12,6 +12,17 @@ final class AppModel {
     let recorder = Recorder()
     private(set) var jobs: [Job] = []
     private(set) var transcripts: [Transcript] = []
+    /// Contact and tags of every transcript, read from the files.
+    private(set) var metadata: [URL: Metadata] = [:] {
+        didSet {
+            knownTags = metadata.values.tagsByUse
+            contacts = metadata.values.contacts
+        }
+    }
+    /// Tags in use, the most used first.
+    private(set) var knownTags: [String] = []
+    private(set) var contacts: [String] = []
+    var filter: Filter?
     /// False until the transcripts were listed once, so the empty state
     /// does not flash at launch.
     private(set) var isLoaded = false
@@ -20,6 +31,52 @@ final class AppModel {
     private let queue = AppGroup.queue
     private var pipelines: [String: Pipeline] = [:]
     private var refreshes = 0
+    /// When the files behind `metadata` were last changed, to read only
+    /// what is new.
+    private var stamps: [URL: Date] = [:]
+
+    enum Filter: Hashable {
+        case contact(String)
+        case tag(String)
+    }
+
+    /// The transcripts the list shows: all of them, or those the filter keeps.
+    var visibleTranscripts: [Transcript] {
+        switch filter {
+        case nil:
+            transcripts
+        case .contact(let name):
+            transcripts.filter { metadata[$0.url]?.contact == name }
+        case .tag(let tag):
+            transcripts.filter { metadata[$0.url]?.has(tag: tag) == true }
+        }
+    }
+
+    func metadata(for transcript: Transcript) -> Metadata {
+        metadata[transcript.url] ?? Metadata()
+    }
+
+    func setMetadata(_ new: Metadata, for transcript: Transcript) {
+        guard new != metadata(for: transcript) else { return }
+        metadata[transcript.url] = new
+        stamps[transcript.url] = nil
+        dropStaleFilter()
+        Task {
+            let error = await Files.run { () -> String? in
+                guard let store = AppGroup.transcriptStore() else { return "iCloud Drive is not available." }
+                do {
+                    try store.setMetadata(new, for: transcript)
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
+            }
+            if let error {
+                notice = "The change could not be saved: \(error)"
+                refresh()
+            }
+        }
+    }
 
     private init() {
         RecordingBridge.setRecording = { [weak self] recording in
@@ -99,15 +156,17 @@ final class AppModel {
     func delete(_ transcript: Transcript) {
         transcripts.removeAll { $0 == transcript }
         Task {
-            do {
-                try await Task.detached {
-                    guard let store = AppGroup.transcriptStore() else {
-                        throw Failure(message: "iCloud Drive is not available.", retryable: true)
-                    }
+            let error = await Files.run { () -> String? in
+                guard let store = AppGroup.transcriptStore() else { return "iCloud Drive is not available." }
+                do {
                     try store.delete(transcript)
-                }.value
-            } catch {
-                notice = "The transcript could not be deleted: \(error.localizedDescription)"
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
+            }
+            if let error {
+                notice = "The transcript could not be deleted: \(error)"
             }
             refresh()
         }
@@ -117,14 +176,52 @@ final class AppModel {
         jobs = queue.jobs()
         refreshes += 1
         let current = refreshes
-        Task.detached {
-            let transcripts = AppGroup.transcriptStore()?.list() ?? []
-            await MainActor.run {
-                // A listing that was overtaken by a newer one is out of date.
-                guard current == self.refreshes else { return }
-                self.transcripts = transcripts
-                self.isLoaded = true
+        let stamps = stamps
+        Task {
+            let listing = await Files.run { () -> Listing in
+                guard let store = AppGroup.transcriptStore() else { return Listing() }
+                var listing = Listing(transcripts: store.list())
+                for transcript in listing.transcripts {
+                    let modified = try? transcript.url.resourceValues(forKeys: [.contentModificationDateKey])
+                        .contentModificationDate
+                    guard let modified, stamps[transcript.url] != modified,
+                          let read = try? store.read(transcript)
+                    else { continue }
+                    listing.changed[transcript.url] = (modified, read.metadata)
+                }
+                return listing
             }
+            // A listing that was overtaken by a newer one is out of date.
+            guard current == refreshes else { return }
+            transcripts = listing.transcripts
+            let present = Set(listing.transcripts.map(\.url))
+            var metadata = metadata.filter { present.contains($0.key) }
+            self.stamps = self.stamps.filter { present.contains($0.key) }
+            for (url, change) in listing.changed {
+                metadata[url] = change.metadata
+                self.stamps[url] = change.modified
+            }
+            self.metadata = metadata
+            dropStaleFilter()
+            isLoaded = true
+        }
+    }
+
+    private struct Listing: Sendable {
+        var transcripts: [Transcript] = []
+        var changed: [URL: (modified: Date, metadata: Metadata)] = [:]
+    }
+
+    /// A filter for a contact or tag that no transcript has any more would
+    /// show an empty list with no way out.
+    private func dropStaleFilter() {
+        switch filter {
+        case .contact(let name) where !contacts.contains(name):
+            filter = nil
+        case .tag(let tag) where !knownTags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }):
+            filter = nil
+        default:
+            break
         }
     }
 
@@ -155,5 +252,17 @@ final class AppModel {
             notice = "There was no speech in that recording."
         }
         refresh()
+    }
+}
+
+/// File access can block while iCloud downloads something, so it stays off
+/// the threads Swift's tasks share.
+enum Files {
+    private static let queue = DispatchQueue(label: "murmur.files", attributes: .concurrent)
+
+    static func run<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: work()) }
+        }
     }
 }
