@@ -37,13 +37,20 @@ final class ShareModel {
         let id = UUID()
         var name: String
         var phase: Phase
-        var job: UUID?
+        var job: Job?
+        /// The transcript's file, once it is saved.
+        var url: URL?
+        var metadata = Metadata()
     }
 
     static let session = "\(AppGroup.base).share.upload"
 
     private(set) var items: [Item] = []
+    /// Tags in use on other transcripts, for the suggestions.
+    private(set) var knownTags: [String] = []
     private let queue = AppGroup.queue
+    /// File access can block on iCloud, so it stays off the main thread.
+    private let files = DispatchQueue(label: "murmur.share.files")
 
     /// iOS reuses the extension's process for the next share, and a
     /// background session may exist only once in a process.
@@ -58,6 +65,11 @@ final class ShareModel {
     func start(_ providers: [NSItemProvider]) {
         Self.pipeline.onEvent { [weak self] event in
             Task { @MainActor in self?.handle(event) }
+        }
+        files.async { [weak self] in
+            guard let store = AppGroup.transcriptStore() else { return }
+            let tags = store.list().compactMap { try? store.read($0).metadata }.tagsByUse
+            Task { @MainActor in self?.knownTags = tags }
         }
 
         for provider in providers {
@@ -86,8 +98,11 @@ final class ShareModel {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         switch result {
         case .success(let job):
-            items[index].job = job.id
+            items[index].job = job
             items[index].name = job.title ?? items[index].name
+            if !items[index].metadata.isEmpty {
+                try? queue.setMetadata(items[index].metadata, for: job)
+            }
             Self.pipeline.submit(job)
         case .failure(let error):
             items[index].phase = .failed(error.localizedDescription)
@@ -99,8 +114,19 @@ final class ShareModel {
         case .started:
             break
         case .saved(let job, let url):
-            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            update(job, .done(text.trimmingCharacters(in: .whitespacesAndNewlines)))
+            guard let index = items.firstIndex(where: { $0.job?.id == job.id }) else { return }
+            items[index].url = url
+            let metadata = items[index].metadata
+            let id = items[index].id
+            files.async { [weak self] in
+                guard let store = AppGroup.transcriptStore() else { return }
+                let transcript = Transcript(url: url)
+                // What was changed while the transcript was being saved is
+                // not in the file yet.
+                if !metadata.isEmpty { try? store.setMetadata(metadata, for: transcript) }
+                let text = (try? store.text(of: transcript)) ?? ""
+                Task { @MainActor in self?.finish(id, text) }
+            }
         case .nothingHeard(let job):
             update(job, .nothingHeard)
         case .failed(let job, let failure):
@@ -109,8 +135,29 @@ final class ShareModel {
     }
 
     private func update(_ job: Job, _ phase: Phase) {
-        guard let index = items.firstIndex(where: { $0.job == job.id }) else { return }
+        guard let index = items.firstIndex(where: { $0.job?.id == job.id }) else { return }
         items[index].phase = phase
+    }
+
+    private func finish(_ id: UUID, _ text: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].phase = .done(text)
+    }
+
+    /// Contact and tags go into the transcript's file if it exists, and
+    /// onto the job that will become the transcript if it does not.
+    func setMetadata(_ metadata: Metadata, for id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].metadata != metadata else { return }
+        items[index].metadata = metadata
+        let item = items[index]
+        let queue = queue
+        files.async {
+            if let url = item.url {
+                try? AppGroup.transcriptStore()?.setMetadata(metadata, for: Transcript(url: url))
+            } else if let job = item.job {
+                try? queue.setMetadata(metadata, for: job)
+            }
+        }
     }
 
     private static func mediaType(of provider: NSItemProvider) -> String? {
@@ -134,7 +181,7 @@ struct ShareView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(model.items) { item in
-                        ItemCard(item: item)
+                        ItemCard(item: item, model: model)
                     }
                 }
                 .padding(16)
@@ -163,6 +210,7 @@ struct ShareView: View {
 
 private struct ItemCard: View {
     let item: ShareModel.Item
+    let model: ShareModel
     @State private var copied = false
 
     var body: some View {
@@ -199,9 +247,29 @@ private struct ItemCard: View {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
             }
+            if isLabelled {
+                Divider()
+                MetadataEditor(
+                    metadata: Binding(
+                        get: { item.metadata },
+                        set: { model.setMetadata($0, for: item.id) }
+                    ),
+                    knownTags: model.knownTags
+                )
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20, style: .continuous))
+    }
+
+    /// Nothing will be saved for a file without speech or one that failed
+    /// before it was queued, so there is nothing to label.
+    private var isLabelled: Bool {
+        switch item.phase {
+        case .transcribing, .done: true
+        case .nothingHeard: false
+        case .failed: item.job != nil
+        }
     }
 }

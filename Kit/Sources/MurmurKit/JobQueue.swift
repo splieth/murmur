@@ -39,6 +39,7 @@ public struct JobQueue: Sendable {
         audio: URL,
         source: Job.Source,
         title: String? = nil,
+        metadata: Metadata = Metadata(),
         createdAt: Date = Date(),
         move: Bool = false
     ) throws -> Job {
@@ -56,6 +57,7 @@ public struct JobQueue: Sendable {
                 try FileManager.default.copyItem(at: audio, to: audioURL(for: job))
             }
             try update(job)
+            if !metadata.isEmpty { try setMetadata(metadata, for: job) }
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
@@ -93,6 +95,21 @@ public struct JobQueue: Sendable {
 
     func bodyURL(for job: Job) -> URL {
         folder(job.id).appending(path: "body.multipart")
+    }
+
+    /// Contact and tags for the transcript this job will become. They live
+    /// in their own file, so setting them never collides with the pipeline
+    /// updating the job's state.
+    public func setMetadata(_ metadata: Metadata, for job: Job) throws {
+        let data = try JSONEncoder().encode(metadata)
+        try data.write(to: folder(job.id).appending(path: "metadata.json"), options: .atomic)
+    }
+
+    public func metadata(for job: Job) -> Metadata {
+        guard let data = try? Data(contentsOf: folder(job.id).appending(path: "metadata.json")) else {
+            return Metadata()
+        }
+        return (try? JSONDecoder().decode(Metadata.self, from: data)) ?? Metadata()
     }
 
     func storeTranscript(_ text: String, for job: Job) throws {

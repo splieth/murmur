@@ -5,9 +5,9 @@ lede: "Murmur is an iPhone app for dictation. It sends what you say to a small s
 ---
 
 {{< phones >}}
-{{< phone name="home" alt="The Murmur app with a list of transcripts and a red record button" text="Everything you dictated, newest first." >}}
+{{< phone name="home" alt="The Murmur app with a list of transcripts, some with a contact and tags, and a red record button" text="Everything you dictated, newest first." >}}
 {{< phone name="recording" alt="Murmur while recording, with a timer, moving sound bars and a stop button" text="While you talk, the bars show what the microphone hears." >}}
-{{< phone name="transcript" alt="A single transcript in Murmur with a Copy button" text="Read the text, copy it or pass it on." >}}
+{{< phone name="transcript" alt="A single transcript in Murmur with a contact, two tags and a Copy button" text="Say who it is from, tag it, copy the text." >}}
 {{< /phones >}}
 
 ## How it works
@@ -21,6 +21,10 @@ lede: "Murmur is an iPhone app for dictation. It sends what you say to a small s
 - Press the red button in the app.
 - Add the Dictate control to Control Center, the lock screen or the Action Button. It records without opening the app, and the Dynamic Island shows that it is running.
 - Share a voice message, or any other audio or video file, to Murmur from another app.
+
+## Contacts and tags
+
+Link a transcript to one of your contacts, for example the person who sent you a voice message, and give it tags. The list in the app can then be narrowed to one contact or one tag. Both are written at the top of the text file in a form that Obsidian and similar tools read, so they travel with the file.
 
 ## What you need
 

@@ -19,7 +19,7 @@ targets:
   Murmur:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources: [App, Shared, Common]
     dependencies:
       - package: MurmurKit
       - target: MurmurShare
@@ -53,7 +53,7 @@ targets:
   MurmurShare:
     type: app-extension
     platform: iOS
-    sources: [Share]
+    sources: [Share, Common]
     dependencies:
       - package: MurmurKit
     settings:

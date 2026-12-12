@@ -24,7 +24,13 @@ struct HomeView: View {
                             Button("Delete", systemImage: "trash", role: .destructive) { model.delete(job) }
                         }
                 }
-                ForEach(Day.group(model.transcripts)) { day in
+                if let filter = model.filter {
+                    FilterBar(filter: filter) { model.filter = nil }
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 0, trailing: 16))
+                }
+                ForEach(Day.group(model.visibleTranscripts)) { day in
                     Text(day.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -53,6 +59,9 @@ struct HomeView: View {
                 TranscriptView(transcript: transcript)
             }
             .toolbar {
+                if !model.contacts.isEmpty || !model.knownTags.isEmpty {
+                    FilterMenu()
+                }
                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -93,7 +102,7 @@ struct HomeView: View {
         Button {
             path.append(transcript)
         } label: {
-            TranscriptRow(transcript: transcript)
+            TranscriptRow(transcript: transcript, metadata: model.metadata(for: transcript))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -114,6 +123,75 @@ struct HomeView: View {
             }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = transcript }
         }
+    }
+}
+
+/// One contact or one tag at a time.
+private struct FilterMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu("Filter", systemImage: model.filter == nil
+            ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+            if model.filter != nil {
+                Button("Show all", systemImage: "xmark") { model.filter = nil }
+            }
+            if !model.contacts.isEmpty {
+                Section("Contacts") {
+                    ForEach(model.contacts, id: \.self) { name in
+                        choice(name, .contact(name))
+                    }
+                }
+            }
+            if !model.knownTags.isEmpty {
+                Section("Tags") {
+                    ForEach(model.knownTags, id: \.self) { tag in
+                        choice("#\(tag)", .tag(tag))
+                    }
+                }
+            }
+        }
+    }
+
+    private func choice(_ title: String, _ filter: AppModel.Filter) -> some View {
+        Button {
+            model.filter = model.filter == filter ? nil : filter
+        } label: {
+            if model.filter == filter {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
+        }
+    }
+}
+
+/// Says what the list is filtered by and takes the filter away again.
+private struct FilterBar: View {
+    let filter: AppModel.Filter
+    let clear: () -> Void
+
+    var body: some View {
+        Button(action: clear) {
+            HStack(spacing: 6) {
+                switch filter {
+                case .contact(let name):
+                    Image(systemName: "person.fill").imageScale(.small)
+                    Text(name)
+                case .tag(let tag):
+                    Text("#\(tag)")
+                }
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Color.card, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Remove the filter")
     }
 }
 

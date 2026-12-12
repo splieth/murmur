@@ -2,6 +2,7 @@ import MurmurKit
 import SwiftUI
 
 struct TranscriptView: View {
+    @Environment(AppModel.self) private var model
     let transcript: Transcript
     @State private var text: String?
     @State private var failed = false
@@ -18,6 +19,17 @@ struct TranscriptView: View {
                     Text(transcript.date?.formatted(date: .complete, time: .shortened) ?? transcript.name)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                }
+                if !failed {
+                    MetadataEditor(
+                        metadata: Binding(
+                            get: { model.metadata(for: transcript) },
+                            set: { model.setMetadata($0, for: transcript) }
+                        ),
+                        knownTags: model.knownTags
+                    )
+                    .padding(14)
+                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16, style: .continuous))
                 }
                 if failed {
                     Text("This transcript could not be read. It may not be downloaded from iCloud yet.")
