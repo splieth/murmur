@@ -1,23 +1,36 @@
 # Managed by splieth/repo-manager, don't edit.
+# iOS apps: the shared pipeline on a Mac, and a release for every version tag.
+#   v1.2.3-beta.1 (a tag with a hyphen)  build and upload to TestFlight
+#   v1.2.3                               the same, then submit for App Store review
 # The pipeline lives in splieth/workflows and runs this repo's make targets.
-# Repo variables: CI_RUNS_ON (default ubuntu-latest), DEPLOY_STAGE (default prod).
+# A release is `make deploy STAGE=testflight|appstore`; tags do nothing until
+# project.mk says `DEPLOY = scripts/release-ios.sh $(STAGE)`.
+# Repo variable: CI_RUNS_ON (default macos-latest; `self-hosted` for an own Mac).
 name: ci
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       stage:
-        description: Stage to deploy to
-        default: prod
+        description: Release to (none only runs the checks)
+        type: choice
+        options: [none, testflight, appstore]
+        default: none
 
 jobs:
   ci:
     uses: splieth/workflows/.github/workflows/pipeline.yml@main
     with:
-      runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
-      deploy: ${{ github.event_name != 'pull_request' }}
-      stage: ${{ inputs.stage || vars.DEPLOY_STAGE || 'prod' }}
+      runs-on: ${{ vars.CI_RUNS_ON || 'macos-latest' }}
+      deploy: >-
+        ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+        || (github.event_name == 'workflow_dispatch' && inputs.stage != 'none') }}
+      stage: >-
+        ${{ (github.event_name == 'workflow_dispatch' && inputs.stage)
+        || (contains(github.ref_name, '-') && 'testflight')
+        || 'appstore' }}
     secrets: inherit
