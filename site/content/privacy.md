@@ -12,6 +12,7 @@ Murmur has no account, no analytics and no advertising. Its author receives noth
 - Recordings are sent to one place only: the server address you entered in the settings.
 - Transcripts are saved as text files in your iCloud Drive. Apple stores them under the terms of your iCloud account.
 - The server password is kept in the iPhone's keychain.
+- If you link a transcript to a contact, you choose it from the contact list that iOS shows. Murmur never sees that list. It receives the one contact you chose and writes that contact's name into the transcript's file.
 - The microphone is used while you record and at no other time. iOS shows its own indicator during a recording.
 
 ## The server

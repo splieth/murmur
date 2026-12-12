@@ -18,6 +18,20 @@ A recording is deleted once its transcript is saved. If the sidecar
 cannot be reached, the recording stays in the app and is sent again the
 next time you open it.
 
+A transcript can carry the contact it is from and any number of tags.
+Both sit at the top of the file as YAML front matter, which Obsidian and
+similar tools read:
+
+    ---
+    contact: Anna Example
+    tags:
+      - shopping
+    ---
+    We're out of parmesan.
+
+Murmur leaves other front matter lines alone, and a transcript without a
+contact and tags stays plain text.
+
 ## Build
 
 You need Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and
