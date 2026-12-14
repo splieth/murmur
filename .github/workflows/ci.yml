@@ -5,7 +5,8 @@
 # The pipeline lives in splieth/workflows and runs this repo's make targets.
 # A release is `make deploy STAGE=testflight|appstore`; tags do nothing until
 # project.mk says `DEPLOY = scripts/release-ios.sh $(STAGE)`.
-# Repo variable: CI_RUNS_ON (default macos-latest; `self-hosted` for an own Mac).
+# Repo variables: CI_RUNS_ON (default macos-latest; `self-hosted` for an own Mac) and
+# DEPLOY_RUNS_ON for the release alone, so the checks can stay on Linux (default: CI_RUNS_ON).
 name: ci
 
 on:
@@ -26,6 +27,7 @@ jobs:
     uses: splieth/workflows/.github/workflows/pipeline.yml@main
     with:
       runs-on: ${{ vars.CI_RUNS_ON || 'macos-latest' }}
+      deploy-runs-on: ${{ vars.DEPLOY_RUNS_ON || vars.CI_RUNS_ON || 'macos-latest' }}
       deploy: >-
         ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
         || (github.event_name == 'workflow_dispatch' && inputs.stage != 'none') }}
