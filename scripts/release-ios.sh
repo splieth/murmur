@@ -141,4 +141,7 @@ JSON
   submit+=(--api_key_path "$work/asc.json")
 fi
 echo "Submitting $bundle $version ($build) for review"
-fastlane "${submit[@]}"
+# Without a Deliverfile or metadata folder deliver asks whether to set one
+# up, which fails in CI. An empty Deliverfile in the work folder says no.
+touch "$work/Deliverfile"
+(cd "$work" && fastlane "${submit[@]}")
