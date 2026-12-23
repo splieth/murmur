@@ -65,6 +65,16 @@ Then use the `https://<machine>.<tailnet>.ts.net` address it prints.
 Every device in the tailnet can reach the sidecar after that, so set
 `transcription_server.api_token` in its config.
 
+### Transcribing with OpenAI
+
+"Transcribe with OpenAI" in the settings asks the sidecar to pass every
+recording on to OpenAI's API and leave its own model alone. That helps
+when the local model is slow or busy. The recordings then leave your
+computer. The sidecar needs an OpenAI API key for it
+(`transcription.openai.api_key` in its config, or `OPENAI_API_KEY` in
+its environment); "Check connection" says whether it has one. The
+setting is off by default.
+
 ## Tests
 
     cd Kit && swift test

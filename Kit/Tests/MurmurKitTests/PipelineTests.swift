@@ -14,17 +14,19 @@ struct Harness {
     init(
         answers: [StubSidecar.Answer],
         token: String = "",
+        viaOpenAI: Bool = false,
         hasServer: Bool = true,
         storeAvailable: @escaping @Sendable () -> Bool = { true }
     ) {
         let queue = JobQueue(root: directory.appending(path: "Queue"))
         let store = TranscriptStore(directory: directory.appending(path: "Transcripts"))
-        let server = StubSidecar.server(token: token, answering: answers)
+        var server = StubSidecar.server(token: token, answering: answers)
+        server.viaOpenAI = viaOpenAI
         pipeline = Pipeline(
             name: "test",
             configuration: StubSidecar.configuration,
             queue: queue,
-            server: { hasServer ? server : nil },
+            server: { [server] in hasServer ? server : nil },
             store: { storeAvailable() ? store : nil },
             lostUploadGrace: .zero
         )
@@ -82,6 +84,25 @@ final class Flag: @unchecked Sendable {
         let request = try #require(StubSidecar.requests(to: harness.server).first)
         #expect(request.url?.path() == "/v1/transcribe")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
+    }
+
+    @Test func asksTheSidecarForOpenAIWhenSet() async throws {
+        let harness = Harness(answers: [hello], viaOpenAI: true)
+        harness.pipeline.submit(try harness.record())
+        _ = await harness.result()
+
+        let body = try #require(StubSidecar.bodies(to: harness.server).first)
+        #expect(String(decoding: body, as: UTF8.self).contains("name=\"backend\"\r\n\r\nopenai\r\n"))
+    }
+
+    @Test func sendsOnlyTheAudioByDefault() async throws {
+        let harness = Harness(answers: [hello])
+        harness.pipeline.submit(try harness.record())
+        _ = await harness.result()
+
+        let body = try #require(StubSidecar.bodies(to: harness.server).first)
+        #expect(!String(decoding: body, as: UTF8.self).contains("name=\"backend\""))
+        #expect(String(decoding: body, as: UTF8.self).contains("name=\"file\""))
     }
 
     @Test func writesWhatWasAttachedToTheJob() async throws {

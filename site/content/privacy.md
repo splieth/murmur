@@ -19,6 +19,8 @@ Murmur has no account, no analytics and no advertising. Its author receives noth
 
 whisper-sidecar runs on your own computer. With the local speech models it sends your recordings nowhere. It can also be set up to use OpenAI's service; in that case your recordings go to OpenAI, and their terms apply. It keeps a recording only for as long as it takes to transcribe it.
 
+Murmur's settings have a switch, "Transcribe with OpenAI", that asks a server with a local speech model to pass your recordings on to OpenAI all the same. It is off unless you turn it on, and it only works if the server has been given an OpenAI key.
+
 ## This website
 
 This site sets no cookies, has no visitor statistics and loads nothing from other servers. It is hosted by Netlify, which, like every web host, sees the IP address of the device that requests a page.

@@ -3,15 +3,19 @@ import Foundation
 public struct Server: Sendable, Equatable {
     public var baseURL: URL
     public var token: String
+    /// Asks the sidecar to pass every recording on to OpenAI, whatever
+    /// model it runs itself.
+    public var viaOpenAI: Bool
 
-    public init(baseURL: URL, token: String = "") {
+    public init(baseURL: URL, token: String = "", viaOpenAI: Bool = false) {
         self.baseURL = baseURL
         self.token = token
+        self.viaOpenAI = viaOpenAI
     }
 
     /// Takes an address the way people type it. Without a scheme, IP
     /// addresses and localhost get http and every other host gets https.
-    public init?(address: String, token: String = "") {
+    public init?(address: String, token: String = "", viaOpenAI: Bool = false) {
         var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         if !text.contains("://") {
@@ -23,7 +27,14 @@ public struct Server: Sendable, Equatable {
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
               let host = url.host(), !host.isEmpty
         else { return nil }
-        self.init(baseURL: url, token: token.trimmingCharacters(in: .whitespacesAndNewlines))
+        self.init(
+            baseURL: url, token: token.trimmingCharacters(in: .whitespacesAndNewlines), viaOpenAI: viaOpenAI
+        )
+    }
+
+    /// The form fields an upload carries next to the audio.
+    public var formFields: [(name: String, value: String)] {
+        viaOpenAI ? [("backend", "openai")] : []
     }
 
     public func transcribeRequest(boundary: String) -> URLRequest {
@@ -49,13 +60,56 @@ public struct Server: Sendable, Equatable {
 }
 
 public struct ServerInfo: Decodable, Sendable, Equatable {
+    /// What the sidecar uses when an upload asks for OpenAI.
+    public struct OpenAI: Decodable, Sendable, Equatable {
+        /// Whether the sidecar has an API key for OpenAI.
+        public let available: Bool
+        public let model: String
+
+        public init(available: Bool, model: String) {
+            self.available = available
+            self.model = model
+        }
+    }
+
     public let backend: String?
     public let model: String?
     public let loadError: String?
+    /// Missing from sidecars that cannot pass recordings on to OpenAI.
+    public let openAI: OpenAI?
+
+    public init(backend: String?, model: String?, loadError: String?, openAI: OpenAI? = nil) {
+        self.backend = backend
+        self.model = model
+        self.loadError = loadError
+        self.openAI = openAI
+    }
 
     enum CodingKeys: String, CodingKey {
         case backend, model
         case loadError = "load_error"
+        case openAI = "openai"
+    }
+
+    /// What will transcribe, for the settings to show. Throws when the
+    /// sidecar cannot do what the settings ask of it.
+    public func summary(viaOpenAI: Bool) throws -> String {
+        if viaOpenAI {
+            guard let openAI else {
+                throw Failure(
+                    message: "This sidecar is too old to pass recordings on to OpenAI. Update whisper-sidecar.",
+                    retryable: false
+                )
+            }
+            guard openAI.available else {
+                throw Failure(message: "The sidecar has no OpenAI API key.", retryable: false)
+            }
+            return "openai, \(openAI.model)"
+        }
+        guard let backend else {
+            throw Failure(message: loadError ?? "The sidecar has no backend loaded.", retryable: false)
+        }
+        return [backend, model].compactMap(\.self).joined(separator: ", ")
     }
 }
 

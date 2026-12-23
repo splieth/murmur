@@ -8,8 +8,14 @@ enum Multipart {
     /// Writes the request body to a file, because background uploads only
     /// take files. The audio is copied in chunks to keep memory flat in the
     /// share extension.
-    static func writeBody(file: URL, fileName: String, boundary: String, to destination: URL) throws {
-        let header = """
+    static func writeBody(
+        file: URL, fileName: String, fields: [(name: String, value: String)] = [],
+        boundary: String, to destination: URL
+    ) throws {
+        let fieldParts = fields.map { field in
+            "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field.name)\"\r\n\r\n\(field.value)\r\n"
+        }.joined()
+        let header = fieldParts + """
         --\(boundary)\r
         Content-Disposition: form-data; name="file"; filename="\(safeName(fileName))"\r
         Content-Type: application/octet-stream\r
