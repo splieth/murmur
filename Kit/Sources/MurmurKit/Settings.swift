@@ -37,8 +37,8 @@ public enum AppGroup {
     }
 }
 
-/// Server address and token, shared by the app and its extensions. The
-/// token is kept in the keychain of the app group.
+/// Server address, token and route, shared by the app and its extensions.
+/// The token is kept in the keychain of the app group.
 public struct Settings: Sendable {
     public init() {}
 
@@ -52,8 +52,14 @@ public struct Settings: Sendable {
         nonmutating set { Keychain.write(newValue, for: "server.token") }
     }
 
+    /// Whether the sidecar should pass recordings on to OpenAI.
+    public var viaOpenAI: Bool {
+        get { AppGroup.defaults.bool(forKey: "server.openai") }
+        nonmutating set { AppGroup.defaults.set(newValue, forKey: "server.openai") }
+    }
+
     public var server: Server? {
-        Server(address: address, token: token)
+        Server(address: address, token: token, viaOpenAI: viaOpenAI)
     }
 }
 

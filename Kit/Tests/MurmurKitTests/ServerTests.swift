@@ -36,6 +36,20 @@ import Testing
     @Test func infoReportsWhatIsLoaded() async throws {
         let server = StubSidecar.server(answering: [.init(status: 200, body: """
         {"backend": "mlx-whisper", "configured_backend": "mlx-whisper", "model": "large-v3-turbo",
+         "language": null, "bias": {"names": [], "words": []},
+         "openai": {"available": true, "model": "whisper-1"}, "uptime_seconds": 5,
+         "request_count": 0, "pending_requests": 0, "load_error": null}
+        """)])
+        let info = try await server.info(session: URLSession(configuration: StubSidecar.configuration))
+        #expect(info == ServerInfo(
+            backend: "mlx-whisper", model: "large-v3-turbo", loadError: nil,
+            openAI: .init(available: true, model: "whisper-1")
+        ))
+    }
+
+    @Test func infoFromAnOlderSidecarHasNoOpenAI() async throws {
+        let server = StubSidecar.server(answering: [.init(status: 200, body: """
+        {"backend": "mlx-whisper", "configured_backend": "mlx-whisper", "model": "large-v3-turbo",
          "language": null, "bias": {"names": [], "words": []}, "uptime_seconds": 5,
          "request_count": 0, "pending_requests": 0, "load_error": null}
         """)])
@@ -43,10 +57,60 @@ import Testing
         #expect(info == ServerInfo(backend: "mlx-whisper", model: "large-v3-turbo", loadError: nil))
     }
 
+    @Test func asksForOpenAIOnlyWhenSet() {
+        let local = Server(address: "127.0.0.1:7702")!
+        let openAI = Server(address: "127.0.0.1:7702", viaOpenAI: true)!
+        #expect(local.formFields.isEmpty)
+        #expect(openAI.formFields.map(\.name) == ["backend"])
+        #expect(openAI.formFields.map(\.value) == ["openai"])
+    }
+
     @Test func infoFailsOnWrongToken() async {
         let server = StubSidecar.server(answering: [.init(status: 401, body: #"{"detail": "Unauthorized"}"#)])
         await #expect(throws: Failure(message: "The sidecar did not accept the API token.", retryable: false)) {
             try await server.info(session: URLSession(configuration: StubSidecar.configuration))
+        }
+    }
+}
+
+@Suite struct ReadinessTests {
+    private let openAI = ServerInfo.OpenAI(available: true, model: "whisper-1")
+
+    @Test func namesTheLoadedModel() throws {
+        let info = ServerInfo(backend: "mlx-whisper", model: "large-v3", loadError: nil, openAI: openAI)
+        #expect(try info.summary(viaOpenAI: false) == "mlx-whisper, large-v3")
+    }
+
+    @Test func withoutALoadedModelItSaysWhy() {
+        let info = ServerInfo(backend: nil, model: nil, loadError: "no such model", openAI: openAI)
+        #expect(throws: Failure(message: "no such model", retryable: false)) {
+            try info.summary(viaOpenAI: false)
+        }
+    }
+
+    @Test func namesOpenAIWhenRecordingsGoThere() throws {
+        // The sidecar's own model does not matter on this route.
+        let info = ServerInfo(backend: nil, model: nil, loadError: "no such model", openAI: openAI)
+        #expect(try info.summary(viaOpenAI: true) == "openai, whisper-1")
+    }
+
+    @Test func aSidecarWithoutAKeyCannotUseOpenAI() {
+        let info = ServerInfo(
+            backend: "mlx-whisper", model: "large-v3", loadError: nil,
+            openAI: .init(available: false, model: "whisper-1")
+        )
+        #expect(throws: Failure(message: "The sidecar has no OpenAI API key.", retryable: false)) {
+            try info.summary(viaOpenAI: true)
+        }
+    }
+
+    @Test func anOlderSidecarCannotUseOpenAI() {
+        let info = ServerInfo(backend: "mlx-whisper", model: "large-v3", loadError: nil)
+        #expect(throws: Failure(
+            message: "This sidecar is too old to pass recordings on to OpenAI. Update whisper-sidecar.",
+            retryable: false
+        )) {
+            try info.summary(viaOpenAI: true)
         }
     }
 }
@@ -103,6 +167,24 @@ import Testing
             + "Content-Disposition: form-data; name=\"file\"; filename=\"audio.opus\"\r\n"
             + "Content-Type: application/octet-stream\r\n\r\n"
             + "OggS\r\n--b--\r\n"
+        #expect(try String(contentsOf: body, encoding: .utf8) == expected)
+    }
+
+    @Test func writesFieldsBeforeTheFile() throws {
+        let directory = temporaryDirectory()
+        let audio = audioFile(in: directory, name: "note.m4a", bytes: "audio")
+        let body = directory.appending(path: "body")
+        try Multipart.writeBody(
+            file: audio, fileName: audio.lastPathComponent, fields: [("backend", "openai")],
+            boundary: "b", to: body
+        )
+        let expected = "--b\r\n"
+            + "Content-Disposition: form-data; name=\"backend\"\r\n\r\n"
+            + "openai\r\n"
+            + "--b\r\n"
+            + "Content-Disposition: form-data; name=\"file\"; filename=\"audio.m4a\"\r\n"
+            + "Content-Type: application/octet-stream\r\n\r\n"
+            + "audio\r\n--b--\r\n"
         #expect(try String(contentsOf: body, encoding: .utf8) == expected)
     }
 

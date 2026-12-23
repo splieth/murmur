@@ -24,6 +24,7 @@ final class StubSidecar: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var answers: [String: [Answer]] = [:]
     nonisolated(unsafe) private static var requests: [String: [URLRequest]] = [:]
+    nonisolated(unsafe) private static var bodies: [String: [Data]] = [:]
 
     /// Returns a server whose requests are answered in the given order.
     static func server(token: String = "", answering answers: [Answer]) -> Server {
@@ -34,6 +35,25 @@ final class StubSidecar: URLProtocol, @unchecked Sendable {
 
     static func requests(to server: Server) -> [URLRequest] {
         lock.withLock { requests[server.baseURL.host()!] ?? [] }
+    }
+
+    /// What each request to the server carried as its body.
+    static func bodies(to server: Server) -> [Data] {
+        lock.withLock { bodies[server.baseURL.host()!] ?? [] }
+    }
+
+    private static func read(_ stream: InputStream?) -> Data {
+        guard let stream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1 << 16)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { break }
+            data.append(buffer, count: count)
+        }
+        return data
     }
 
     static var configuration: URLSessionConfiguration {
@@ -48,8 +68,10 @@ final class StubSidecar: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let host = request.url!.host()!
+        let body = request.httpBody ?? Self.read(request.httpBodyStream)
         let answer = Self.lock.withLock { () -> Answer? in
             Self.requests[host, default: []].append(request)
+            Self.bodies[host, default: []].append(body)
             guard var queued = Self.answers[host], !queued.isEmpty else { return nil }
             let next = queued.removeFirst()
             Self.answers[host] = queued

@@ -90,7 +90,8 @@ public final class Pipeline: NSObject, URLSessionDataDelegate, @unchecked Sendab
             let boundary = "murmur-\(UUID().uuidString)"
             let body = queue.bodyURL(for: job)
             try Multipart.writeBody(
-                file: queue.audioURL(for: job), fileName: job.audioFileName, boundary: boundary, to: body
+                file: queue.audioURL(for: job), fileName: job.audioFileName, fields: server.formFields,
+                boundary: boundary, to: body
             )
             let task = session.uploadTask(with: server.transcribeRequest(boundary: boundary), fromFile: body)
             task.taskDescription = job.id.uuidString
